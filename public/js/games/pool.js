@@ -1,10 +1,10 @@
-// 미니 당구 — 번갈아 흰 공(내 떡)을 쳐서 색 공을 구멍에 넣는다.
+// 미니 당구 — 번갈아 흰 공(내 캐릭터)을 쳐서 색 공을 구멍에 넣는다.
 // 넣으면 한 번 더, 흰 공이 빠지면 1점 깎이고 차례가 넘어간다. 공을 다 넣었을 때 점수가 가장 높으면 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=4";
-import { drawMochi, parseLook } from "../avatar.js?v=3";
-import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=3";
+import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=5";
+import { drawMochi, parseLook } from "../avatar.js?v=4";
+import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=4";
 
 const W = 960, H = 540, TX0 = 150, TY0 = 104, TW = 660, TH = 330, BR = 11, FR = 0.986, START = 90, TURN = 25 * 60, MAXP = 130, VK = 14 / MAXP;
 const PK = [[TX0, TY0, 21], [TX0 + TW / 2, TY0 - 2, 19], [TX0 + TW, TY0, 21], [TX0, TY0 + TH, 21], [TX0 + TW / 2, TY0 + TH + 2, 19], [TX0 + TW, TY0 + TH, 21]];
@@ -217,7 +217,7 @@ function drawBall(ctx, n, x, y, look) {
   ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.beginPath(); ctx.arc(x - BR * 0.4, y - BR * 0.45, BR * 0.25, 0, 7); ctx.fill();
 }
 
-const stage = lazy3d("./table3d.js?v=3");
+const stage = lazy3d("./table3d.js?v=4");
 function draw(ctx, v, env) {
   const f = FELTS[v.th | 0] || FELTS[0];
   const scr = ctx, m3 = stage.get();
@@ -326,7 +326,7 @@ export const meta = {
   role: () => "",
   hint: (n) => (n === 1 ? "혼자 시작하면 봇과 겨뤄요. 친구를 기다리려면 초대 링크를 보내세요." : `${n}명이 번갈아 쳐요. 점수가 가장 높으면 승리.`),
   howto: [
-    ["목표", "흰 공(내 떡)으로 색 공을 쳐서 구멍에 넣어요. 공 하나에 1점, 노란 줄무늬 9번은 2점. 공을 다 넣었을 때 점수가 가장 높으면 승리"],
+    ["목표", "흰 공(내 캐릭터)으로 색 공을 쳐서 구멍에 넣어요. 공 하나에 1점, 노란 줄무늬 9번은 2점. 공을 다 넣었을 때 점수가 가장 높으면 승리"],
     ["차례", "공을 넣으면 한 번 더 쳐요. 못 넣으면 다음 사람 차례, 흰 공이 빠지면 1점 깎이고 차례가 넘어가요"],
     ["조작", "화면을 뒤로 끌었다가 놓으면 반대쪽으로 쳐요. 멀리 끌수록 세게. 점선과 노란 선이 공이 갈 길이에요"],
     ["키보드", "←→ 방향, ↑↓ 세기, 스페이스 치기"],

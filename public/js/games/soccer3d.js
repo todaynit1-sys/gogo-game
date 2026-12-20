@@ -1,8 +1,8 @@
-// 떡 축구의 3D 무대
+// 골목 축구의 3D 무대
 // 공은 높이(z)를 가진다: 2D 좌표 (x, y, z) → 3D (X(x), 0.34 + z·K, Z(y)).
 // 카메라는 고정(조작이 화면 기준이라서)이고, 공 쪽으로 살짝 따라가고 골이 나면 골대 쪽으로 당겨 본다.
-import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=2";
-import { parseLook } from "../avatar.js?v=3";
+import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=3";
+import { parseLook } from "../avatar.js?v=4";
 
 const K = 1 / 44, X = (x) => (x - 480) * K, Z = (y) => (y - 280) * K;      // 2D 좌표 → 3D
 const FX0 = 48, FX1 = 912, FY0 = 58, FY1 = 502, GY0 = 205, GY1 = 355, TEAM = [0xff5d73, 0x4d9be0], TEAM_CSS = ["#ff5d73", "#4d9be0"];
@@ -13,7 +13,8 @@ const N_TRAIL = 8, N_HIST = 18, N_DUST = 18, N_CONF = 120;
 let S = null;
 let ALPHA = 1;
 const lerp = (cur, old) => (old != null ? old + (cur - old) * ALPHA : cur);
-const MO = { face: 0, lift: 0, seed: 0 };      // moveMochi 옵션 (매 장면 새로 만들지 않는다)
+const MO = { face: 0, lift: 0, seed: 0 };
+const SP = { t: 0, seed: 0, run: 0, kick: 0, arms: 0, air: 0 };      // poseMochi 옵션 (재사용)      // moveMochi 옵션 (매 장면 새로 만들지 않는다)
 
 function radialTex(inner, outer) {
   return canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, inner); g.addColorStop(1, outer); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
@@ -92,9 +93,10 @@ function build(touch, fd) {
   const cols = [0xff5d73, 0xffc93c, 0x7ddc7a, 0x6ec6ff, 0xb79cff, 0xffffff], cc = new THREE.Color();
   for (let i = 0; i < N_CONF; i++) conf.setColorAt(i, cc.setHex(cols[i % cols.length]));
   conf.frustumCulled = false; conf.visible = false; sc.add(conf);
-  // 떡 아이템
-  const item = new THREE.Group(), itemBody = mesh(new THREE.SphereGeometry(0.3, 16, 12), mat(0xffd23c, 0.45, { emissive: 0xffd23c, emissiveIntensity: 0.35 }), 0, 0, 0, true, false);
-  itemBody.scale.set(1, 0.82, 1);
+  // 아이템: 빛나는 구슬 (번개 구슬 / 불꽃 구슬) — 유리 같은 겉, 밝은 속, 둘레 빛무리
+  const item = new THREE.Group(), itemBody = mesh(new THREE.SphereGeometry(0.28, 20, 14), mat(0xffd23c, 0.08, { emissive: 0xffd23c, emissiveIntensity: 0.55, metalness: 0.1, transparent: true, opacity: 0.88 }), 0, 0, 0, true, false);
+  const itemCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0), basic(0xfffbe8)); item.add(itemCore);
+  const itemGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex("rgba(255,240,180,.85)", "rgba(255,200,80,0)"), depthWrite: false, blending: THREE.AdditiveBlending })); itemGlow.scale.set(1.5, 1.5, 1); item.add(itemGlow);
   const itemRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.04, 6, 24), basic(0xffffff, { transparent: true, opacity: 0.8 }));
   itemRing.rotation.x = Math.PI / 2; item.add(itemBody, itemRing); item.visible = false; sc.add(item);
   const itemShadow = blob(0.3, 0.25); itemShadow.visible = false; sc.add(itemShadow);
@@ -201,8 +203,10 @@ export function render(v, env, fd) {
     MO.lift = v.ph === 2 && !v.over && v.lg === p.team ? Math.abs(Math.sin(t * 9 + i)) * (i === v.ls && !v.og ? 0.8 : 0.3) : v.over && v.over.w === p.team ? Math.abs(Math.sin(t * 7 + i)) * 0.35 : 0;
     moveMochi(c, x, z, t, dt, MO);
     const ch = p.ch / CH_MAX, kick = p.kc > 8 ? 1.18 : 1, dash = p.ds > 0 ? 1.25 : 1;
-    c.g.scale.set(kick * (1 + 0.1 * ch), (kick / dash) * (1 - 0.2 * ch), kick * dash * (1 + 0.1 * ch));
-    c.body.rotation.x = down ? ((p.tb - IMMUNE) / TUMBLE) * Math.PI * 2 : 0;      // 가로채기 당하면 데굴
+    // 차기: 오른발을 앞으로 / 모으기: 오른발을 뒤로 젖힘 / 대시: 몸을 숙임 / 골 세리머니: 만세
+    SP.t = t; SP.seed = i; SP.run = c.run; SP.kick = kick > 1 ? 1 : -0.6 * ch; SP.arms = MO.lift > 0.02 ? 1 : 0; SP.air = MO.lift > 0.02 ? Math.min(1, MO.lift * 3) : 0;
+    poseMochi(c, SP);
+    c.body.rotation.x = down ? ((p.tb - IMMUNE) / TUMBLE) * Math.PI * 2 : dash > 1 ? 0.38 : ch > 0 ? -0.15 * ch : 0.12 * c.run;      // 가로채기 당하면 데굴
     if (c.ring) {
       const sweet = p.ch >= CH_SW0 && p.ch <= CH_SW1;
       c.ring.material.color.setHex(p.fi ? 0xff8a3c : sweet ? 0xffd23c : p.sp > 0 && ((t * 8) | 0) % 2 ? 0xffe066 : TEAM[p.team]);
@@ -272,6 +276,8 @@ export function render(v, env, fd) {
     S.itemShadow.position.set(ix, 0.04, iz);
     const col = v.it.k ? 0xff8a3c : 0xffd23c;
     S.itemBody.material.color.setHex(col); S.itemBody.material.emissive.setHex(col);
+    const core = S.item.children[0]; core.rotation.set(t * 3, t * 5, 0);
+    const gl = S.item.children[1]; gl.material.color.setHex(col); const gs = 1.35 + Math.sin(t * 7) * 0.15; gl.scale.set(gs, gs, 1);
   } else S.item.visible = S.itemShadow.visible = false;
   drawBoard(v);
   st.cheer = v.ph === 2 || !!v.over || v.sl > 0;

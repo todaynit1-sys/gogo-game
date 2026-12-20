@@ -1,13 +1,15 @@
-// 판 게임용 3D 무대 — 게임이 원래 그리던 판(2D)을 옥상 바닥에 깔고, 말·공·돌은 입체로 세운다.
+// 판 게임용 3D 무대 — 게임이 원래 그리던 판(2D)을 옥상 바닥에 깔고, 말(사람)·공·돌은 입체로 세운다.
 // 쓰는 법(게임의 draw 안에서):
 //   const g = T.open("land", { rect: [0, 0, 960, 540], unit: 20, sky: "dusk", touch, t });
 //   g.board  ← 여기에 판을 평소 2D 좌표 그대로 그린다
 //   g.mochi(id, look, x, y, {...}); g.ball(id, x, y, {...}); g.disc(...); g.block(...); g.pin(...)
 //   const cv = g.close();  ← 3D 로 그린 캔버스.  g.at(x, y, h) → 화면 좌표,  g.pick(sx, sy) → 판 좌표
 
-import { kit, THREE, createStage, makeMochi, addMochi, removeMochi, mat, basic, box, mesh, canvasTex, blob, LW, LH } from "./stage3d.js?v=2";
+import { bodyColors } from "../avatar.js?v=4";
+import { kit, THREE, createStage, makeMochi, poseMochi, addMochi, removeMochi, mat, basic, box, mesh, canvasTex, blob, LW, LH } from "./stage3d.js?v=3";
 
 let S = null;
+const TP = { t: 0, seed: 0, run: 0, sit: 0, arms: 0, swing: null, swingZ: null }, BP = { t: 0, seed: 0, run: 0, swing: 0, swingZ: -0.35, arms: 0 };      // poseMochi 옵션 (재사용)
 
 function build(key, o) {
   const [x0, y0, x1, y1] = o.rect, bw = x1 - x0, bh = y1 - y0, K = o.unit / bw, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -46,13 +48,49 @@ function piece(id, sig, make) {
 }
 function drop(p) { for (const o of p.objs) S.st.scene.remove(o); }
 
+// 볼링: 차례인 사람 색의 볼링공(손가락 구멍 셋)이 굴러가고, 그 사람은 출발선에서 굴리는 자세를 한다
+function bowl(look, x, y, o) {
+  const rb = Math.max(4, (o.r || 20) - 3) * S.K, col = bodyColors(look || {}), lk = JSON.stringify(look);
+  const prev = S.pool.get("bb"), fresh = !prev || S.frame - prev.used > 2;
+  const p = piece("bb", rb.toFixed(3) + "|" + col.dark, () => {
+    const g = new THREE.Group(), m = mat(col.dark, 0.14, { metalness: 0.15 }), hole = basic(0x1c1a2e);
+    g.add(mesh(new THREE.SphereGeometry(rb, 24, 16), m, 0, 0, 0, true, false));
+    for (const [a, e] of [[-0.28, 0.5], [0.28, 0.5], [0, 0.18]]) { const h = new THREE.Mesh(new THREE.CircleGeometry(rb * 0.14, 10), hole); const v = new THREE.Vector3(Math.sin(a), Math.sin(e), Math.cos(a) * Math.cos(e)).normalize(); h.position.copy(v).multiplyScalar(rb * 1.003); h.lookAt(v.multiplyScalar(rb * 2)); g.add(h); }
+    const sh = blob(rb * 0.95, 0.3);
+    return { g, sh, objs: [g, sh], lx: null, lz: 0, ax: 0, ay: 0 };
+  });
+  const wx = S.X(x), wz = S.Z(y);
+  if (fresh || x <= p.ax + 2) { p.ax = x; p.ay = y; p.lx = null; }
+  if (p.lx != null) { p.g.rotation.z -= (wx - p.lx) / rb; p.g.rotation.x += (wz - p.lz) / rb; }
+  p.lx = wx; p.lz = wz;
+  p.g.position.set(wx, S.lift + rb, wz); p.sh.position.set(wx, S.lift + 0.012, wz);
+  const rolling = x > p.ax + 8;
+  // 굴리는 사람
+  const br = 34 * S.K, q = piece("bw", lk + "|" + br.toFixed(3), () => { const c = makeMochi(look, { r: br }); return { c, objs: [c.g, c.shadow], keep: true }; });
+  const c = q.c, bx = S.X(p.ax - 30), bz = S.Z(p.ay - 18);
+  c.g.position.set(bx, S.lift, bz); c.g.rotation.y = Math.PI / 2; c.shadow.position.set(bx, S.lift + 0.012, bz);
+  q.rolling = rolling; poseKeep(q);
+  return p;
+}
+function poseKeep(q) {
+  const c = q.c; for (const o of q.objs) o.visible = true;
+  BP.t = S.t; BP.arms = S.st.cheer ? 1 : 0; BP.swing = S.st.cheer ? null : q.rolling ? -1.7 : 0.7; BP.swingZ = -0.25;
+  poseMochi(c, BP);
+  if (!S.st.cheer) { c.parts.legL.rotation.x = q.rolling ? -0.5 : -0.25; c.parts.legR.rotation.x = q.rolling ? 0.7 : 0.2; }
+  c.body.rotation.x = S.st.cheer ? 0 : q.rolling ? 0.4 : 0.25;
+}
+
 const handle = {
   get board() { return S.board; },
   at(x, y, h = 0) { return S.st.project(S.X(x), S.lift + h * S.K, S.Z(y)); },
   pick(sx, sy) { return S.pick(sx, sy); },
   set cheer(v) { S.st.cheer = !!v; },
-  // 떡 캐릭터. r: 반지름(px), face: 바라보는 2D 각도, lift: 띄울 높이(px), ring: 발밑 고리 색, show: 보일지
+  // 사람 캐릭터. r: 반지름(px, 키는 약 2r), face: 바라보는 2D 각도, lift: 띄울 높이(px), ring: 발밑 고리 색, show: 보일지
+  // 게임에 따라 말 대신 다른 것을 세운다: 당구의 수구("cue") = 흰 공, 볼링("ball") = 볼링공 + 굴리는 사람, 알까기 = 알만(사람 없음)
   mochi(id, look, x, y, o = {}) {
+    if (S.game === "pool" && id === "cue") return handle.ball("cue", x, y, { r: Math.max(4, (o.r || 11) - 1), color: "#fffdf6", show: o.show });
+    if (S.game === "alk") return null;
+    if (S.game === "bowl" && id === "ball") return bowl(look, x, y, o);
     const r = (o.r || 20) * S.K, sig = JSON.stringify(look) + "|" + r.toFixed(3) + "|" + (o.ring ?? "") + (o.cap ? "c" : "");
     const p = piece("m" + id, sig, () => { const c = makeMochi(look, { r, ring: o.ring, cap: o.cap }); const objs = [c.g, c.shadow]; if (c.ring) objs.push(c.ring); return { c, objs, px: null, pz: 0, run: 0, yaw: 0 }; });
     const c = p.c, wx = S.X(x), wz = S.Z(y), dt = S.st.dt, t = S.t, show = o.show !== false;
@@ -61,11 +99,14 @@ const handle = {
     p.run += ((moved ? 1 : 0) - p.run) * Math.min(1, dt * 12);
     let face = o.face != null ? Math.atan2(Math.cos(o.face), Math.sin(o.face)) : moved ? Math.atan2(dx, dz) : null;
     if (face != null) { let d = face - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 14); }
-    const hop = Math.abs(Math.sin(t * 13 + (+id || 0))) * r * 0.25 * p.run;
+    const hop = Math.abs(Math.sin(t * 13 + (+id || 0))) * r * 0.1 * p.run;
     c.g.position.set(wx, S.lift + hop + (o.lift || 0) * S.K, wz); c.g.rotation.y = p.yaw;
     const s = o.scale || 1; c.g.scale.set(s, s * (o.squash || 1), s);
     c.g.visible = show && !o.blink; c.shadow.visible = show; c.shadow.position.set(wx, S.lift + 0.012, wz);
     if (c.ring) { c.ring.visible = show; c.ring.position.set(wx, S.lift + 0.02, wz); }
+    // 걷기·응원 자세. 윷놀이에서 업힌 말(lift)은 아래 말 어깨에 앉는다
+    TP.t = t; TP.seed = +id || 0; TP.run = p.run; TP.sit = o.lift > 0 && S.game === "yut" ? 1 : 0; TP.arms = S.st.cheer ? 1 : 0;
+    poseMochi(c, TP);
     return p;
   },
   // 공. r 반지름(px), h 떠 있는 높이(px), color, stripe 줄무늬 색, label 숫자
@@ -92,7 +133,9 @@ const handle = {
     const r = (o.r || 16) * S.K, hh = (o.h || 10) * S.K, sig = [r.toFixed(3), hh.toFixed(3), o.color, o.top].join("|");
     const p = piece("d" + id, sig, () => {
       const g = new THREE.Group();
-      g.add(mesh(new THREE.CylinderGeometry(r, r * 1.04, hh, 28), mat(o.color || "#333", 0.45), 0, hh / 2, 0, true, false));
+      const glossy = S.game === "alk", m = mat(o.color || "#333", glossy ? 0.16 : 0.45);
+      g.add(mesh(new THREE.CylinderGeometry(r, r * 1.04, hh, 28), m, 0, hh / 2, 0, true, false));
+      if (glossy) { const dome = mesh(new THREE.SphereGeometry(r, 28, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, hh, 0, true, false); dome.scale.y = 0.42; g.add(dome); }      // 알까기 알: 반들반들 볼록한 윗면
       if (o.top != null) g.add(mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.012, 24), mat(o.top, 0.5), 0, hh + 0.004, 0, false, false));
       const sh = blob(r * 1.05, 0.28);
       return { g, sh, objs: [g, sh] };
@@ -128,7 +171,10 @@ const handle = {
   },
   // 다 올렸으면 그린다
   close() {
-    for (const [id, p] of S.pool) if (p.used !== S.frame) { if (S.frame - p.used > 240) { drop(p); S.pool.delete(id); } else for (const o of p.objs) o.visible = false; }
+    for (const [id, p] of S.pool) if (p.used !== S.frame) {
+      if (p.keep && S.frame - p.used < 400) { poseKeep(p); continue; }      // 볼링 치는 사람은 공이 핀까지 가도 남아 있다
+      if (S.frame - p.used > 240) { drop(p); S.pool.delete(id); } else for (const o of p.objs) o.visible = false;
+    }
     S.tex.needsUpdate = true;
     return S.st.render(S.t);
   },
@@ -139,7 +185,7 @@ export function open(key, o) {
   const sig = key + "|" + (o.sky || "dusk") + "|" + (o.frame ?? "");
   if (S && S.key !== sig) { S.st.dispose(); S = null; }
   if (!S) S = build(sig, o);
-  S.frame++; S.t = o.t || 0;
+  S.game = key; S.frame++; S.t = o.t || 0;
   const b = S.board;
   b.setTransform(S.q, 0, 0, S.q, -S.x0 * S.q, -S.y0 * S.q);
   b.globalAlpha = 1; b.setLineDash([]);

@@ -2,20 +2,20 @@
 // 세 판 동안 점수를 가장 많이 낸 사람이 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=4";
-import { drawMochi, parseLook } from "../avatar.js?v=3";
-import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=3";
+import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=5";
+import { drawMochi, parseLook } from "../avatar.js?v=4";
+import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=4";
 
 const W = 960, H = 540, GY = 470, SX = 150, SY = 372, CS = 34, NCc = 10, NR = 9, X0 = 560, BRD = 14;
 const GRAV = 0.16, START = 100, TURN = 25 * 60, ROUNDS = 3, SHOTS = 3, MAXPULL = 110, VK = 13.5 / MAXPULL;
 const rnd = (n) => (Math.random() * n) | 0;
 const cellAt = (g, c, r) => g[r * NCc + c];
 const setCell = (s, c, r, ch) => { const i = r * NCc + c; s.g = s.g.slice(0, i) + ch + s.g.slice(i + 1); };
-// 한 판에 세 번: 보통떡 → 폭발떡 → 돌덩이떡 순서로 쏜다
+// 한 판에 세 번: 보통 박치기 → 불꽃 박치기 → 돌머리 박치기 순서로 쏜다
 const KINDS = [
-  { name: "보통떡", tip: "", col: "#ffc93c" },
-  { name: "폭발떡", tip: "닿으면 터져요. 날아가는 중에 스페이스·터치로 미리 터뜨릴 수도 있어요", col: "#ff5d73" },
-  { name: "돌덩이떡", tip: "무거워서 돌도 한 번에 깨요", col: "#8f93b8" },
+  { name: "보통 박치기", tip: "", col: "#ffc93c" },
+  { name: "불꽃 박치기", tip: "닿으면 터져요. 날아가는 중에 스페이스·터치로 미리 터뜨릴 수도 있어요", col: "#ff5d73" },
+  { name: "돌머리 박치기", tip: "무거워서 돌도 한 번에 깨요", col: "#8f93b8" },
 ];
 const kindOf = (p) => (((SHOTS - p.sh) % 3) + 3) % 3;
 const STYLES = ["들쭉날쭉 탑", "피라미드", "쌍둥이 탑", "긴 성벽"];
@@ -82,7 +82,7 @@ function launch(s, ax, ay) {
 
 function endShot(s) { s.shot = null; s.ph = 2; s.tm = 45; }
 
-// 폭발떡: 둘레의 블록을 한꺼번에 날린다 (돌은 금만 간다)
+// 불꽃 박치기: 둘레의 블록을 한꺼번에 날린다 (돌은 금만 간다)
 function burst(s, x, y) {
   const rad = CS * 1.6;
   for (let c = 0; c < NCc; c++) for (let r = 0; r < NR; r++) {
@@ -123,7 +123,7 @@ function flyTick(s) {
       if (ch === "g" && sp > 1.5) { smash(10, 0.85); s.hc++; continue; }
       if (ch === "w" && sp >= (heavy ? 2.5 : 5)) { smash(10, heavy ? 0.8 : 0.55); s.hc++; continue; }
       if (ch === "d" && sp >= (heavy ? 2.5 : 5)) { smash(20, heavy ? 0.65 : 0.4); s.hc++; continue; }
-      if (ch === "s" && heavy && sp >= 5.5) { smash(20, 0.5); s.hc++; continue; }      // 돌덩이떡은 돌도 한 번에
+      if (ch === "s" && heavy && sp >= 5.5) { smash(20, 0.5); s.hc++; continue; }      // 돌머리 박치기는 돌도 한 번에
       if (ch === "s" && sp >= 8) { setCell(s, c, r, "d"); s.hc++; }      // 돌은 한 번에 안 깨지고 금이 간다
       if (d < 0.001) { dx = b.vx > 0 ? -1 : 1; dy = 0; d = 1; }
       const ux = dx / d, uy = dy / d, vn = b.vx * ux + b.vy * uy;
@@ -178,7 +178,7 @@ function step(s, masks, aims) {
     if (go) launch(s, p.ax, p.ay);
     else if (--s.tl <= 0) { p.sh--; s.ph = 2; s.tm = 20; }
   } else if (s.ph === 1) {
-    // 폭발떡은 날아가는 중에 버튼을 새로 누르면 그 자리에서 터진다
+    // 불꽃 박치기는 날아가는 중에 버튼을 새로 누르면 그 자리에서 터진다
     const b = s.shot, dn = (masks[b.o] | 0) & (A | P) ? 1 : 0;
     if (b.k === 1 && dn && !b.pa && b.age > 6) burst(s, b.x, b.y);
     else { b.pa = dn; flyTick(s); }
@@ -240,7 +240,7 @@ function drawCell(ctx, ch, x, y, t) {
   }
 }
 
-const stage = lazy3d("./side3d.js?v=3");
+const stage = lazy3d("./side3d.js?v=4");
 const CELL3 = { w: "#e0ab68", s: "#a3a8c8", d: "#8d92b4", g: "#aee1ff" }, GOBLIN = { ...parseLook("", 0), hex: "9b78e6" };
 function draw(ctx, v, env) {
   const sk = SKIES[v.th | 0] || SKIES[0];
@@ -302,7 +302,7 @@ function draw(ctx, v, env) {
   // 날아가는(또는 새총에 걸린) 선수
   if (!v.over) {
     const look = parseLook(v.seats[v.turn].look, v.turn);
-    // 떡 종류 표시: 폭발떡은 붉은 불꽃 테, 돌덩이떡은 돌 테
+    // 박치기 종류 표시: 불꽃은 붉은 불꽃 테, 돌머리는 돌 테
     const halo = (x, y, k) => {
       if (k === 1) { ctx.strokeStyle = "#ff5d73"; ctx.lineWidth = 4; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(x, y, BRD + 6 + Math.sin(env.t * 12) * 1.5, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
       else if (k === 2) { ctx.strokeStyle = "#6b7196"; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y, BRD + 5, 0, 7); ctx.stroke(); ctx.strokeStyle = "#a3a8c8"; ctx.lineWidth = 2; ctx.stroke(); }
@@ -341,7 +341,7 @@ function draw(ctx, v, env) {
   else if (aiming) {
     label(ctx, `${v.seats[v.turn].name} 차례 · ${Math.ceil(v.tl / 60)}초`, SX + 40, SY - 120, 18, v.turn === env.me ? "#d6336c" : "#2a2440", "rgba(255,255,255,.9)");
     const kd = KINDS[kindOf(p)];
-    label(ctx, "이번 떡: " + kd.name, SX + 40, SY - 96, 17, kd.col === "#ffc93c" ? "#b07d0a" : kd.col, "rgba(255,255,255,.9)");
+    label(ctx, "이번엔 " + kd.name, SX + 40, SY - 96, 17, kd.col === "#ffc93c" ? "#b07d0a" : kd.col, "rgba(255,255,255,.9)");
     if (v.turn === env.me) label(ctx, kd.tip || (env.touch ? "화면을 뒤로 끌었다 놓으면 발사. 멀리 끌수록 세게" : "화면을 뒤로 끌었다 놓으면 발사 · 키보드: ↑↓ 각도, ←→ 힘, 스페이스"), W / 2, H - 16, 17, "#2a2440", "rgba(255,255,255,.9)");
   }
   if (v.ph === 1 && v.shot && v.shot.k === 1 && v.shot.o === env.me) label(ctx, env.touch ? "화면을 톡 치면 지금 터져요!" : "스페이스나 클릭으로 지금 터뜨리기!", W / 2, H - 16, 18, "#ff5d73", "#fff");
@@ -384,7 +384,7 @@ export const meta = {
   howto: [
     ["목표", "새총으로 몸을 날려 성을 부수고 보라색 도깨비를 잡아요. 도깨비 100점, 블록 10~20점. 세 판 합계가 가장 높으면 승리"],
     ["조작", "화면을 뒤쪽(왼쪽 아래)으로 끌었다가 놓으면 발사. 키보드는 ↑↓ 각도, ←→ 힘, 스페이스 발사"],
-    ["떡 종류", "한 판에 세 번, 보통떡 → 폭발떡 → 돌덩이떡 순서로 쏴요. 폭발떡은 닿으면 둘레를 날리고(날아가는 중에 스페이스·터치로 미리 터뜨리기 가능), 돌덩이떡은 돌도 한 번에 깨요"],
+    ["박치기 종류", "한 판에 세 번, 보통 박치기 → 불꽃 박치기 → 돌머리 박치기 순서로 날아가요. 불꽃 박치기는 닿으면 둘레를 날리고(날아가는 중에 스페이스·터치로 미리 터뜨리기 가능), 돌머리 박치기는 돌도 한 번에 깨요"],
     ["성", "판마다 들쭉날쭉 탑·피라미드·쌍둥이 탑·긴 성벽 가운데 하나가 나와요"],
     ["요령", "나무는 세게 맞혀야 부서지고, 돌은 두 번 맞혀야 깨져요. 밑을 빼면 위가 무너지면서 도깨비가 깔려요"],
     ["한 키보드 2인", "차례가 되면 같은 마우스(또는 키보드)로 번갈아 쏴요"],

@@ -1,10 +1,10 @@
-// 떡 볼링 — 번갈아 공을 굴려 핀 열 개를 쓰러뜨린다. 점수는 진짜 볼링처럼(스트라이크·스페어 보너스).
+// 동네 볼링 — 번갈아 공을 굴려 핀 열 개를 쓰러뜨린다. 점수는 진짜 볼링처럼(스트라이크·스페어 보너스).
 // 차례제라서 온라인에서도 끊김 없이 할 수 있다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=4";
-import { drawMochi, parseLook, bodyColors } from "../avatar.js?v=3";
-import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=3";
+import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=5";
+import { drawMochi, parseLook, bodyColors } from "../avatar.js?v=4";
+import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=4";
 
 const W = 960, H = 540, START = 90, TURN = 20 * 60;
 const LX0 = 110, LX1 = 880, LY0 = 262, LY1 = 438, CY = (LY0 + LY1) / 2, GUT = 16;      // 레인과 도랑
@@ -194,7 +194,7 @@ function bot(s, i, mem, level) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./table3d.js?v=3");
+const stage = lazy3d("./table3d.js?v=4");
 function draw(ctx, v, env) {
   const th = LANES[v.th | 0] || LANES[0];
   const scr = ctx, m3 = stage.get();
@@ -220,7 +220,7 @@ function draw(ctx, v, env) {
     ctx.strokeStyle = "#ff5d73"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, PRD - 4, 0, 7); ctx.stroke();
     ctx.globalAlpha = 1;
   });
-  // 공(차례인 사람의 떡)과 조준선
+  // 공(차례인 사람의 캐릭터)과 조준선
   const turn = v.turn, look = parseLook(v.seats[turn].look, turn), aiming = v.ph === 0 && v.tick >= START && !v.over;
   if (aiming) {
     const a = v.aim, len = Math.hypot(a.ax, a.ay) || 1, ux = a.ax / len, uy = a.ay / len;

@@ -1,18 +1,18 @@
-// 떡 카트 — 옥상 위 고리 트랙을 세 바퀴 도는 4대 카트 경주 (3D).
+// 골목 카트 — 옥상 위 고리 트랙을 세 바퀴 도는 4대 카트 경주 (3D).
 // 규칙·봇은 이 파일(노드에서도 돌아가게 three 를 부르지 않는다), 3D 무대는 kart3d.js 가 맡는다.
 // 방장 브라우저가 계산하고, 나머지는 줄인 상태(pack)를 받아 각자 내 카트 뒤에서 본다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, A, B, D } from "./hostgame.js?v=4";
-import { drawMochi, parseLook } from "../avatar.js?v=3";
-import { rr, label, jingle } from "./kit.js?v=3";
+import { startHostGame, L, R, A, B, D } from "./hostgame.js?v=5";
+import { drawMochi, parseLook } from "../avatar.js?v=4";
+import { rr, label, jingle } from "./kit.js?v=4";
 
 const W = 960, H = 540, DT = 1 / 60, START = 200, LAPS = 3;
 export const HW = 5, WALL = 8.6, KR = 0.95, SP = 1.5;              // 길 반폭, 벽까지 거리, 카트 반지름, 길 점 간격
 const VMAX = 21, TURN = 2.2, OFF = 0.6, BOOST = 1.42, FIRE_V = 34, DC1 = 55, DC2 = 130;
 export const KART_COL = ["#ff5d73", "#4d9be0", "#ffa91e", "#2fae74"];
 const RANK_COL = ["#ffd23f", "#e9eefc", "#ffb27a", "#c9c3e6"];
-export const ITEMS = [null, "꿀 부스터", "참기름 웅덩이", "찹쌀 폭죽", "떡 방패"];
+export const ITEMS = [null, "꿀 부스터", "비눗물 웅덩이", "종이 로켓", "비눗방울 방패"];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mod = (i, n) => ((i % n) + n) % n;
 const TAU = Math.PI * 2;
@@ -346,7 +346,7 @@ function adopt(v) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./kart3d.js?v=1");
+const stage = lazy3d("./kart3d.js?v=2");
 const POSE = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, a: 0 })), OPOSE = [];
 function poses(v, env) {
   const q = env.prev && env.prev.k && env.prev.k.length === v.k.length && env.prev.tr === v.tr ? env.prev.k : null, al = env.alpha == null ? 1 : env.alpha;
@@ -439,12 +439,12 @@ function drawItem(ctx, id, x, y, s) {
   } else if (id === 2) {      // 참기름 웅덩이: 노란 방울
     ctx.fillStyle = "#f2c14e"; ctx.beginPath(); ctx.moveTo(0, -18); ctx.bezierCurveTo(14, -2, 15, 6, 12, 10); ctx.arc(0, 8, 12, 0.2, Math.PI - 0.2); ctx.bezierCurveTo(-15, 6, -14, -2, 0, -18); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.ellipse(-5, 4, 3, 5, -0.4, 0, 7); ctx.fill();
-  } else if (id === 3) {      // 찹쌀 폭죽: 빨간 로켓
+  } else if (id === 3) {      // 종이 로켓: 빨간 로켓
     ctx.rotate(-0.6);
     ctx.fillStyle = "#ff5d73"; rr(ctx, -7, -12, 14, 26, 5); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#fff8ee"; ctx.beginPath(); ctx.moveTo(-7, -11); ctx.lineTo(0, -22); ctx.lineTo(7, -11); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.moveTo(-5, 14); ctx.lineTo(0, 24); ctx.lineTo(5, 14); ctx.closePath(); ctx.fill();
-  } else if (id === 4) {      // 떡 방패: 말랑한 방울막
+  } else if (id === 4) {      // 비눗방울 방패: 말랑한 방울막
     ctx.fillStyle = "rgba(142,203,255,.55)"; ctx.beginPath(); ctx.arc(0, 0, 18, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#fff8ee"; ctx.beginPath(); ctx.ellipse(0, 3, 10, 8, 0, 0, 7); ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.ellipse(-8, -9, 4, 2.5, -0.6, 0, 7); ctx.fill();
@@ -595,7 +595,7 @@ export const meta = {
     ["목표", "옥상 트랙을 세 바퀴 먼저 도는 카트가 1등! 네 대가 함께 달려요"],
     ["조작", "앞으로는 저절로 가요. ← → (또는 A·D) 핸들, ↓ 브레이크·후진"],
     ["드리프트", "스페이스를 누른 채 굽은 길에서 꺾으면 폴짝 뛰어 미끄러져요. 바닥 게이지가 파랗게 차면 떼서 부스트, 주황까지 버티면 왕 부스트!"],
-    ["아이템", "보라색 ? 상자를 지나가면 하나 받아요. Q(또는 E)로 쓰기 — 꿀 부스터(빨라짐), 참기름 웅덩이(뒤에 떨굼), 찹쌀 폭죽(앞 차를 쫓아감), 떡 방패(한 번 막아 줌)"],
+    ["아이템", "보라색 ? 상자를 지나가면 하나 받아요. Q(또는 E)로 쓰기 — 꿀 부스터(빨라짐), 비눗물 웅덩이(뒤에 떨굼), 종이 로켓(앞 차를 쫓아감), 비눗방울 방패(한 번 막아 줌)"],
     ["요령", "길 밖 초록 매트는 느려져요. 뒤처지면 조금 빨라지고 더 좋은 아이템이 나오니 끝까지 포기 금지! 출발 직전에 스페이스를 누르고 있으면 출발 부스트"],
     ["휴대폰", "가로로 들고 왼손 ◀ ▶ 핸들, 오른손 드리프트·아이템 버튼. 가속은 저절로 돼요"],
   ],

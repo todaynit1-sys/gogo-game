@@ -2,8 +2,8 @@
 // 낙하 블록 장르의 표준 규칙: 네 칸짜리 7가지 모양, 가로 10칸 × 세로 20칸, 7개씩 섞어 나오는 순서,
 // 표준 회전과 벽차기, 고스트, 바로 떨구기, 보관, 다음 블록 5개, 바닥에 닿은 뒤 잠깐 움직일 시간(이동하면 다시 늘어남).
 
-import { startVersus } from "./versus.js?v=4";
-import { label } from "./kit.js?v=3";
+import { startVersus } from "./versus.js?v=5";
+import { label } from "./kit.js?v=4";
 
 const COLS = 10, ROWS = 20, HID = 6, TR = ROWS + HID;      // 보이는 판 위로 숨은 6줄
 // 첫 모양(n×n 상자 안). 나머지 방향은 상자째 시계 방향으로 돌려서 만든다.

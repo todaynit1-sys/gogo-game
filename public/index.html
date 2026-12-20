@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://gogo-game.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="한판 오락실 — 떡 친구들과 16가지 게임">
+<meta property="og:image:alt" content="한판 오락실 — 동네 친구들과 16가지 게임">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/icon.png">
@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
-<link rel="stylesheet" href="/css/app.css?v=13">
+<link rel="stylesheet" href="/css/app.css?v=14">
 </head>
 <body>
 <header class="top">
@@ -56,11 +56,13 @@
         <p class="lead">캐릭터를 꾸미고 아래에서 게임을 골라 들어가세요. 혼자 놀아도, 친구를 불러도 좋아요.</p>
         <button class="btn btn-line closet-toggle" id="closetToggle" type="button" aria-expanded="false">캐릭터 꾸미기 열기</button>
         <div class="closet-body">
-        <div class="pick"><span class="optlabel">색</span><div class="swatches" id="pickColor"></div></div>
+        <div class="pick"><span class="optlabel">머리 모양</span><div class="chips" id="pickHat"></div></div>
+        <div class="pick"><span class="optlabel">머리 색</span><div class="swatches" id="pickHair"></div></div>
+        <div class="pick"><span class="optlabel">피부</span><div class="swatches" id="pickSkin"></div></div>
         <div class="pick"><span class="optlabel">표정</span><div class="chips" id="pickFace"></div></div>
-        <div class="pick"><span class="optlabel">머리</span><div class="chips" id="pickHat"></div></div>
-        <div class="pick"><span class="optlabel">무늬</span><div class="chips" id="pickPattern"></div></div>
-        <div class="pick"><span class="optlabel">얼굴</span><div class="chips" id="pickAcc"></div></div>
+        <div class="pick"><span class="optlabel">옷 색</span><div class="swatches" id="pickColor"></div></div>
+        <div class="pick"><span class="optlabel">옷 무늬</span><div class="chips" id="pickPattern"></div></div>
+        <div class="pick"><span class="optlabel">소품</span><div class="chips" id="pickAcc"></div></div>
         <button class="btn btn-line" id="randLook" type="button">아무거나 골라줘</button>
         </div>
       </div>
@@ -216,6 +218,6 @@
 </div>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="/js/app.js?v=39"></script>
+<script type="module" src="/js/app.js?v=40"></script>
 </body>
 </html>

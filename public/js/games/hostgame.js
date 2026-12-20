@@ -12,8 +12,8 @@
 //   noPad: 방향 버튼 없이 터치 끌기만 쓰는 게임
 //   hurry(보기) → true 면 시간이 촉박하다고 앱에 알린다(배경음악이 빨라짐)
 
-import { sound, makeLoop, fit, keyboard, touchPad, label, BOT_NAMES, emit } from "./kit.js?v=3";
-import { lookStr } from "../avatar.js?v=3";
+import { sound, makeLoop, fit, keyboard, touchPad, label, BOT_NAMES, emit } from "./kit.js?v=4";
+import { lookStr } from "../avatar.js?v=4";
 
 export const L = 1, R = 2, U = 4, D = 8, A = 16, P = 32, B = 64;   // P = 화면을 끌고 있는 중
 const DIRS = L | R | U | D;

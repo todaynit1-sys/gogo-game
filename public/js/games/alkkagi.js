@@ -2,9 +2,9 @@
 // 차례제라서 온라인에서도 끊김 없이 할 수 있다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P, B } from "./hostgame.js?v=4";
-import { drawMochi, parseLook } from "../avatar.js?v=3";
-import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=3";
+import { startHostGame, L, R, U, D, A, P, B } from "./hostgame.js?v=5";
+import { drawMochi, parseLook } from "../avatar.js?v=4";
+import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=4";
 
 const W = 960, H = 540, BX = 250, BY = 40, BS = 460, SR = 17, FR = 0.972, MAXP = 120, VK = 11.5 / MAXP, START = 90, TURN = 20 * 60;
 const BOARDS = [
@@ -144,7 +144,7 @@ function bot(s, o, mem, level) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./table3d.js?v=3");
+const stage = lazy3d("./table3d.js?v=4");
 function draw(ctx, v, env) {
   const th = BOARDS[v.th | 0] || BOARDS[0];
   const scr = ctx, m3 = stage.get();

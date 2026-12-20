@@ -1,6 +1,6 @@
-// 떡 피구의 3D 무대
-import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, mat, basic, box, mesh, blob } from "./stage3d.js?v=2";
-import { parseLook } from "../avatar.js?v=3";
+// 골목 피구의 3D 무대
+import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, blob } from "./stage3d.js?v=3";
+import { parseLook } from "../avatar.js?v=4";
 
 const K = 1 / 44, X = (x) => (x - 480) * K, Z = (y) => (y - 287) * K;
 const FX0 = 60, FX1 = 900, FY0 = 74, FY1 = 500, MID = 480, TEAM = [0xff5d73, 0x4d9be0];
@@ -26,6 +26,7 @@ function build(touch, c, th) {
   return { st, ball, bShadow, trail, chars: [], keys: [], th };
 }
 
+const DP = { t: 0, seed: 0, run: 0, arms: 0 };
 export function render(v, env, court) {
   const th = v.th | 0;
   if (S && S.th !== th) { S.st.dispose(); S = null; }
@@ -38,8 +39,9 @@ export function render(v, env, court) {
     const show = !!p.al && !(p.iv > 0 && v.tick % 8 < 4);
     c.g.visible = show; c.shadow.visible = !!p.al; c.ring.visible = !!p.al;
     moveMochi(c, x, z, t, st.dt, { face: Math.atan2(p.fx, p.fy), seed: i });
-    const grab = p.cw > 0 ? 1.2 : 1, dash = p.ds > 0 ? 1.25 : 1;
-    c.g.scale.set(grab, grab / dash, grab * dash);
+    // 잡기: 두 팔을 앞으로, 대시: 몸을 앞으로 숙이고 달리기 자세
+    if (p.cw > 0 || p.ds > 0) { DP.t = t; DP.seed = i; DP.run = p.ds > 0 ? 1 : c.run; DP.arms = p.cw > 0 ? 2 : 0; poseMochi(c, DP); }
+    if (p.ds > 0) c.body.rotation.x = 0.4;
     tags.push(p.al ? st.project(x, 1.5, z) : null);
   });
   for (let i = v.p.length; i < S.chars.length; i++) if (S.chars[i]) { removeMochi(st.scene, S.chars[i]); S.chars[i] = null; S.keys[i] = ""; }

@@ -1,8 +1,8 @@
-// 연쇄 팡 — 색 떡 두 개가 짝으로 떨어진다. 같은 색 넷을 이으면 터지고,
-// 터진 뒤 떨어진 떡이 또 터지면(연쇄) 상대에게 돌떡이 쏟아진다.
+// 연쇄 팡 — 색 젤리 두 개가 짝으로 떨어진다. 같은 색 넷을 이으면 터지고,
+// 터진 뒤 떨어진 젤리가 또 터지면(연쇄) 상대에게 돌멩이가 쏟아진다.
 
-import { startVersus } from "./versus.js?v=4";
-import { label } from "./kit.js?v=3";
+import { startVersus } from "./versus.js?v=5";
+import { label } from "./kit.js?v=4";
 
 const COLS = 7, ROWS = 12, HID = 2, TR = ROWS + HID, SPAWN_X = 3;
 const OFF = [[0, -1], [1, 0], [0, 1], [-1, 0]];       // 짝꿍 위치: 위, 오른쪽, 아래, 왼쪽
@@ -21,7 +21,7 @@ function gravity(g) {
   }
 }
 
-// 같은 색 넷 이상 이어진 덩어리 찾기 → 터질 칸 번호들 (옆의 돌떡 포함)
+// 같은 색 넷 이상 이어진 덩어리 찾기 → 터질 칸 번호들 (옆의 돌멩이 포함)
 function findPops(g) {
   const seen = new Uint8Array(g.length), pops = new Set(); let count = 0;
   for (let i = 0; i < g.length; i++) {
@@ -111,7 +111,7 @@ function resolve(b) {
   // 이번 차례 끝: 공격 정산
   const use = Math.min(b.pending, b.turnAtk); b.pending -= use; b.out += b.turnAtk - use;
   if (b.pending > 0 && b.chain === 0) {
-    // 돌떡 떨어뜨리기 (한 번에 두 줄까지)
+    // 돌멩이 떨어뜨리기 (한 번에 두 줄까지)
     let n = Math.min(b.pending, COLS * 2); b.pending -= n;
     while (n > 0) {
       const order = [0, 1, 2, 3, 4, 5, 6].sort(() => Math.random() - 0.5);
@@ -218,7 +218,7 @@ function plan(b, noise) {
       if (sx < 0 || sx >= COLS) continue;
       const g = b.g.slice();
       const put = (cx, col) => { let y = TR - 1; while (y >= 0 && g[idx(cx, y)]) y--; if (y < 0) return -1; g[idx(cx, y)] = col; return y; };
-      // 아래에 놓일 떡부터
+      // 아래에 놓일 젤리부터
       let ya, yb;
       if (r === 2) { yb = put(sx, p.b); ya = put(x, p.a); } else { ya = put(x, p.a); yb = put(sx, p.b); }
       if (ya < HID || yb < HID) continue;
@@ -257,9 +257,9 @@ export const meta = {
   role: () => "",
   hint: (n) => (n === 1 ? "혼자 시작하면 봇과 붙어요. 친구를 기다리려면 초대 링크를 보내세요." : `${n}명이 각자 판을 쌓아요. 마지막까지 버티면 승리.`),
   howto: [
-    ["목표", "같은 색 떡을 넷 이상 이으면 터져요. 터진 뒤 내려앉은 떡이 또 터지면 연쇄! 연쇄가 길수록 상대에게 돌떡이 많이 떨어져요"],
+    ["목표", "같은 색 젤리를 넷 이상 이으면 터져요. 터진 뒤 내려앉은 젤리가 또 터지면 연쇄! 연쇄가 길수록 상대에게 돌멩이가 많이 떨어져요"],
     ["탈락", "가운데 맨 윗칸(빨간 점선)이 막히면 끝"],
-    ["보너스", "판을 전부 비우면 '전부 지움!' — 돌떡 세 줄이 상대에게 떨어져요"],
+    ["보너스", "판을 전부 비우면 '전부 지움!' — 돌멩이 세 줄이 상대에게 떨어져요"],
     ["조작", "좌우 이동 ←→ (A·D), 돌리기 ↑ (W), 천천히 내리기 ↓ (S), 바로 떨구기 스페이스"],
     ["한 키보드 2인", "1P: A·D·S·W + F(떨구기) / 2P: 방향키 + Enter(떨구기)"],
   ],

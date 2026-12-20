@@ -2,26 +2,28 @@
 // 각 게임의 *3d.js 가 불러 쓴다. (게임 규칙 파일은 이 파일을 직접 불러오지 않는다)
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { bodyColors } from "../avatar.js?v=3";
+import { bodyColors, personStyle } from "../avatar.js?v=4";
 export { THREE };
 
 // 블렌더로 만든 모델 묶음 (tools/blender/make_kit.py → public/models/kit.glb). 못 불러오면 예전처럼 코드로 만든 모양을 쓴다.
 let KIT = null;
+const FACE_MATS = new Set(["ink", "white", "blush", "shade", "tape", "sock", "gold", "pink"]);
 try {
   const { GLTFLoader } = await import("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js");
-  const gltf = await new GLTFLoader().loadAsync("/models/kit.glb?v=1");
+  const gltf = await new GLTFLoader().loadAsync("/models/kit.glb?v=2");
   KIT = {};
   for (const o of gltf.scene.children) KIT[o.name] = o;
-  gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // 얼굴의 눈·볼 같은 작은 부품은 그림자를 만들지 않는다(그리는 횟수 절약)
+  gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = !FACE_MATS.has(o.material && o.material.name); o.receiveShadow = true; } });
 } catch { KIT = null; }
 // 모델 하나 꺼내기(같은 모양·재질을 나눠 쓰는 복사본). 없으면 null
 export function kit(name) { return KIT && KIT[name] ? KIT[name].clone(true) : null; }
-const tintCache = new Map();
-// 떡 모델의 몸 색 바꾸기: 재질 "body"·"dark" 를 색별로 하나씩 만들어 갈아 끼운다
-function recolor(o, body, dark) {
+const tintCache = new Map();      // 재질 이름|색 → 재질 (색마다 하나만)
+// 사람 모델 색 바꾸기: 재질 "body"(윗옷)·"dark"(바지)·"skin"·"hair" 를 색별로 하나씩 만들어 갈아 끼운다
+function recolor(o, cols) {
   o.traverse((m) => {
     if (!m.isMesh || !m.material) return;
-    const col = m.material.name === "body" ? body : m.material.name === "dark" ? dark : null;
+    const col = cols[m.material.name];
     if (col == null) return;
     const key = m.material.name + "|" + col;
     if (!tintCache.has(key)) { const c = m.material.clone(); c.color.set(col); tintCache.set(key, c); }
@@ -101,8 +103,6 @@ export function createStage({ touch = false, roofW = 26, roofD = 22, sky = "dusk
   // 먼 쪽 벤치와 구경꾼
   const fanList = [];
   if (fans) {
-    const fanG = new THREE.SphereGeometry(0.42, 16, 12), eyeG = new THREE.SphereGeometry(0.058, 8, 6), ink = basic(0x2b2d4e);
-    const cols = [0xff9db5, 0x9bd88a, 0xffd66b, 0xa9c8ff, 0xc3a6ff, 0xffb37a, 0x8fe0d2, 0xf7f1e3];
     for (let x0 = -hw + 4.4; x0 <= hw - 4.3; x0 += 3.7) {
       const z0 = -hd + 1.5;
       const kb = kit("bench");
@@ -110,19 +110,8 @@ export function createStage({ touch = false, roofW = 26, roofD = 22, sky = "dusk
       else scene.add(mesh(box(3, 0.12, 0.6), wood, x0, 0.42, z0), mesh(box(0.1, 0.42, 0.1), wood, x0 - 1.3, 0.21, z0), mesh(box(0.1, 0.42, 0.1), wood, x0 + 1.3, 0.21, z0));
       for (let j = 0; j < 3; j++) {
         if (rng() < 0.18) continue;
-        const km = kit("mochi");
-        if (km) {
-          const col = new THREE.Color(cols[(rng() * cols.length) | 0]);
-          recolor(km, "#" + col.getHexString(), "#" + col.clone().multiplyScalar(0.72).getHexString());
-          km.scale.setScalar(0.62); km.position.set(x0 - 1 + j, 0.48, z0 + 0.02); km.rotation.y = (rng() - 0.5) * 0.5; scene.add(km);
-          fanList.push({ g: km, y: 0.48, ph: rng() * 6.28, sp: 2.4 + rng() * 1.6 });
-          continue;
-        }
-        const g = new THREE.Group(), b = mesh(fanG, mat(cols[(rng() * cols.length) | 0], 0.6), 0, 0, 0, true, false);
-        b.scale.set(1, 0.9, 1); g.add(b);
-        for (const e of [-1, 1]) { const eye = new THREE.Mesh(eyeG, ink); eye.position.set(e * 0.15, 0.08, 0.38); g.add(eye); }
-        g.position.set(x0 - 1 + j, 0.86, z0); scene.add(g);
-        fanList.push({ g, y: 0.86, ph: rng() * 6.28, sp: 2.4 + rng() * 1.6 });
+        const f = makeFan(rng, x0 - 1 + j + (rng() - 0.5) * 0.15, 0.48, z0 + 0.02, (rng() - 0.5) * 0.4);
+        scene.add(f.c.g); fanList.push(f);
       }
     }
   }
@@ -180,7 +169,7 @@ export function createStage({ touch = false, roofW = 26, roofD = 22, sky = "dusk
     // 매 장면: 구경꾼을 움직이고 그린 캔버스를 돌려준다
     render(t) {
       S.dt = Math.min(0.1, Math.max(0, t - S.lastT)); S.lastT = t;
-      for (const f of fanList) f.g.position.y = f.y + Math.abs(Math.sin(t * (S.cheer ? 8 : f.sp) + f.ph)) * (S.cheer ? 0.4 : 0.05);
+      for (const f of fanList) fanTick(f, t, S.cheer);
       renderer.render(scene, cam);
       return renderer.domElement;
     },
@@ -196,63 +185,133 @@ export function createStage({ touch = false, roofW = 26, roofD = 22, sky = "dusk
   return S;
 }
 
-// 떡 캐릭터. 앞(+z)을 보는 모양. opts: { r 크기(기본 0.66), cap 모자, racket 라켓, ring 발밑 고리 색 }
+// ── 사람 캐릭터 (2등신 꼬마) ──
+// 블렌더 부위(p_head·p_torso·p_armL/R·p_legL/R + hair_* + 모자·소품)를 관절 자리에 모아 조립한다.
+// 피부·머리 색·머리 모양은 avatar.js 의 personStyle(look) 그대로 → 2D 초상화와 같은 사람.
+const HAIR_KIT = ["hair_short", "hair_spiky", "hair_bob", "hair_twin", "hair_pony", "hair_curly", "hair_short", "hair_short", "hair_topbun"];
+const ACC_KIT = [null, "acc_glasses", "acc_sun", "hat_phones", "acc_band", "hat_cat", "hat_flower", "hat_ribbon", "hat_crown"];
+const TOP_ACC = new Set(["hat_cat", "hat_crown"]);      // 모자와 겹치는 머리 위 소품
+const GOBLIN = { skin: "#a990e8", hair: "#3a2a5e" };
+// 사람 한 명의 모양 정하기. opts.cap 야구 모자, opts.goblin 도깨비(새총 과녁)
+export function personLook(look, opts = {}) {
+  const l = look || {}, ps = personStyle(l), hs = (ps.hairStyle | 0) % HAIR_KIT.length;
+  const hat = opts.goblin ? "hat_horn" : opts.cap || hs === 6 ? "p_cap" : hs === 7 ? "hat_beanie" : null;
+  let acc = opts.goblin ? null : ACC_KIT[(l.a | 0) % ACC_KIT.length];
+  if (hat && TOP_ACC.has(acc)) acc = null;
+  return { skin: opts.goblin ? GOBLIN.skin : ps.skin, hair: opts.goblin ? GOBLIN.hair : ps.hair, hairKit: opts.goblin ? "hair_spiky" : HAIR_KIT[hs], hat, acc };
+}
+
+// 블렌더 모델이 없을 때: 상자·공으로 만든 사람 (모양·재질은 처음 한 번만 만든다)
+let FB = null;
+const fbMat = (col) => { const k = "fb|" + col; if (!tintCache.has(k)) tintCache.set(k, mat(col, 0.6)); return tintCache.get(k); };
+function fbPerson(body, cols) {
+  if (!FB) FB = {
+    torso: new THREE.CylinderGeometry(0.16, 0.2, 0.34, 12), hip: new THREE.SphereGeometry(0.19, 12, 8), head: new THREE.SphereGeometry(0.36, 18, 14),
+    hair: new THREE.SphereGeometry(0.39, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), eye: new THREE.SphereGeometry(0.06, 8, 6),
+    sleeve: new THREE.CylinderGeometry(0.075, 0.065, 0.12, 8).translate(0, -0.05, 0), arm: new THREE.CylinderGeometry(0.05, 0.047, 0.16, 8).translate(0, -0.17, 0), hand: new THREE.SphereGeometry(0.064, 8, 6).translate(0, -0.25, 0),
+    leg: new THREE.CylinderGeometry(0.085, 0.06, 0.26, 8).translate(0, -0.13, 0), shoe: new THREE.SphereGeometry(0.085, 8, 6).scale(0.85, 0.68, 1.3).translate(0, -0.245, 0.03),
+    ink: basic(0x2b2d4e), shoeM: mat(0x2b2d6e, 0.5),
+  };
+  const b = fbMat(cols.body), d = fbMat(cols.dark), s = fbMat(cols.skin), h = fbMat(cols.hair);
+  body.add(mesh(FB.torso, b, 0, 0.42, 0, true, false), mesh(FB.hip, d, 0, 0.27, 0, true, false));
+  const head = new THREE.Group(); head.position.y = 0.6;
+  head.add(mesh(FB.head, s, 0, 0.33, 0, true, false), mesh(FB.hair, h, 0, 0.35, -0.02, true, false));
+  for (const e of [-1, 1]) { const eye = new THREE.Mesh(FB.eye, FB.ink); eye.position.set(e * 0.13, 0.3, 0.31); eye.scale.set(0.8, 1.2, 0.5); head.add(eye); }
+  const limb = (x, y, parts) => { const g = new THREE.Group(); g.position.set(x, y, 0); for (const [geo, m] of parts) g.add(mesh(geo, m, 0, 0, 0, true, false)); body.add(g); return g; };
+  const armL = limb(0.215, 0.55, [[FB.sleeve, b], [FB.arm, s], [FB.hand, s]]), armR = limb(-0.215, 0.55, [[FB.sleeve, b], [FB.arm, s], [FB.hand, s]]);
+  const legL = limb(0.095, 0.3, [[FB.leg, d], [FB.shoe, FB.shoeM]]), legR = limb(-0.095, 0.3, [[FB.leg, d], [FB.shoe, FB.shoeM]]);
+  body.add(head);
+  return { head, armL, armR, legL, legR, hy: 0.6 };
+}
+function kitPerson(body, pl, cols) {
+  const part = (n) => { const o = kit(n); if (o) recolor(o, cols); return o; };
+  const torso = part("p_torso"), head = part("p_head"), armL = part("p_armL"), armR = part("p_armR"), legL = part("p_legL"), legR = part("p_legR");
+  body.add(torso, head, armL, armR, legL, legR);
+  for (const n of [pl.hairKit, pl.hat, pl.acc]) if (n) { const o = part(n); if (o) { o.position.set(0, 0, 0); head.add(o); } }
+  return { head, armL, armR, legL, legR, hy: head.position.y };
+}
+function fbRacket() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 8), mat(0x39406e, 0.6), 0, 0.25, 0, true, false));
+  const head = mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 22), mat(0xff5d73, 0.5), 0, 0.84, 0, true, false); head.scale.set(1, 1.2, 1);
+  g.add(head); return g;
+}
+
+// 사람 캐릭터. 앞(+z)을 보는 모양. opts: { r 크기(기본 0.66 → 키 약 1.3), cap 야구 모자, racket 라켓(오른손), ring 발밑 고리 색, goblin }
+// 돌려주는 것: { g(자리·방향), body(크기·기울기), arm(라켓 든 오른팔, 없으면 null), shadow, ring, parts(관절), px, pz, run, yaw }
 export function makeMochi(look, opts = {}) {
-  const r = opts.r || 0.66, k = r / 0.66, c = bodyColors(look), g = new THREE.Group(), body = new THREE.Group();
+  const r = opts.r || 0.66, k = r / 0.66, c = bodyColors(look || {}), g = new THREE.Group(), body = new THREE.Group();
   body.scale.setScalar(k);
-  const km = kit("mochi");
-  if (km) {      // 블렌더 모델
-    body.add(recolor(km, c.body, c.dark));
-    if (opts.cap) { const cp = kit("cap"); if (cp) body.add(recolor(cp, c.body, c.dark)); }
-    let arm = null;
-    if (opts.racket) { arm = new THREE.Group(); arm.position.set(-0.7, 0.6, 0.12); const rk = kit("racket"); if (rk) arm.add(rk); body.add(arm); }
-    g.add(body);
-    const shadow = blob(r * 0.95, 0.28);
-    let ring = null;
-    if (opts.ring != null) { ring = new THREE.Mesh(new THREE.RingGeometry(r * 1.12, r * 1.36, 28).rotateX(-Math.PI / 2), basic(opts.ring, { transparent: true, opacity: 0.95, depthWrite: false })); ring.position.y = 0.05; }
-    return { g, body, arm, shadow, ring, px: 0, pz: 0, run: 0, yaw: 0 };
-  }
-  const skin = mat(c.body, 0.55), dark = mat(c.dark, 0.7), ink = basic(0x2b2d4e);
-  const b = mesh(new THREE.SphereGeometry(0.66, 24, 18), skin, 0, 0.64, 0, true, false); b.scale.set(1, 0.92, 1); body.add(b);
-  for (const e of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), ink); eye.position.set(e * 0.21, 0.78, 0.585); body.add(eye);
-    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 5), basic(0xffffff)); hl.position.set(e * 0.21 + 0.03, 0.81, 0.655); body.add(hl);
-    const ck = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), basic(0xff8fa3, { transparent: true, opacity: 0.75 })); ck.position.set(e * 0.37, 0.62, 0.5); ck.scale.set(1, 0.7, 0.4); body.add(ck);
-    body.add(mesh(new THREE.SphereGeometry(0.15, 10, 8), dark, e * 0.27, 0.1, 0.06, true, false));
-  }
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.022, 6, 12, Math.PI), ink); mouth.position.set(0, 0.64, 0.635); mouth.rotation.z = Math.PI; body.add(mouth);
-  if (opts.cap) {
-    const top = mesh(new THREE.SphereGeometry(0.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), dark, 0, 0.9, 0, true, false); top.scale.set(1, 0.6, 1);
-    body.add(top, mesh(box(0.62, 0.05, 0.42), dark, 0, 0.93, 0.62, true, false));
-  }
+  const pl = personLook(look, opts), cols = { body: c.body, dark: c.dark, skin: pl.skin, hair: pl.hair };
+  const parts = KIT && KIT.p_torso ? kitPerson(body, pl, cols) : fbPerson(body, cols);
   let arm = null;
-  if (opts.racket) {
-    arm = new THREE.Group(); arm.position.set(-0.66, 0.66, 0.12);
-    arm.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 8), mat(0x39406e, 0.6), 0, 0.25, 0, true, false));
-    const head = mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 22), mat(0xff5d73, 0.5), 0, 0.8, 0, true, false); head.scale.set(1, 1.2, 1);
-    const strings = new THREE.Mesh(new THREE.CircleGeometry(0.29, 18), basic(0xffffff, { transparent: true, opacity: 0.5, side: THREE.DoubleSide })); strings.position.y = 0.8; strings.scale.set(1, 1.2, 1);
-    arm.add(head, strings); body.add(arm);
-  }
+  if (opts.racket) { arm = parts.armR; const rk = kit("racket") || fbRacket(); rk.position.set(0, -0.26, 0.02); rk.rotation.x = Math.PI * 0.75; rk.scale.setScalar(0.7); arm.add(rk); }
   g.add(body);
-  const shadow = blob(r * 0.95, 0.28);
+  const shadow = blob(r * 0.72, 0.28);
   let ring = null;
-  if (opts.ring != null) { ring = new THREE.Mesh(new THREE.RingGeometry(r * 1.12, r * 1.36, 28).rotateX(-Math.PI / 2), basic(opts.ring, { transparent: true, opacity: 0.95, depthWrite: false })); ring.position.y = 0.05; }
-  return { g, body, arm, shadow, ring, px: 0, pz: 0, run: 0, yaw: 0 };
+  if (opts.ring != null) { ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.95, r * 1.17, 28).rotateX(-Math.PI / 2), basic(opts.ring, { transparent: true, opacity: 0.95, depthWrite: false })); ring.position.y = 0.05; }
+  const ch = { g, body, arm, shadow, ring, parts, px: 0, pz: 0, run: 0, yaw: 0 };
+  poseMochi(ch);
+  return ch;
 }
 export function addMochi(scene, c) { scene.add(c.g, c.shadow); if (c.ring) scene.add(c.ring); }
 export function removeMochi(scene, c) { scene.remove(c.g, c.shadow); if (c.ring) scene.remove(c.ring); }
-// 자리 옮기고 통통 뛰는 움직임. face: 바라볼 각도(라디안, 없으면 움직이는 방향), lift: 띄울 높이
+
+// 자세 잡기 (매 장면 불러도 되게 새 객체를 만들지 않는다). o 는 재사용하는 객체를 넘길 것.
+//   t 시간, seed 사람마다 다르게, run 0~1 달리기(없으면 c.run), air 0~1 점프, sit 앉기, kick 0~1 오른발 차기,
+//   arms: 0 보통 · 1 만세(응원) · 2 앞으로 뻗기(잡기·운전) · 3 머리 위로(강타·블로킹) · 4 버둥버둥(날아갈 때)
+//   swing: 오른팔 앞뒤 각도를 직접(라켓·투구), swingZ 오른팔 벌림, nod 고개 숙임
+const P0 = {};
+export function poseMochi(c, o = P0) {
+  const P = c.parts; if (!P) return;
+  const t = o.t || 0, seed = o.seed || 0, run = o.run != null ? o.run : c.run || 0;
+  const sw = Math.sin(t * 13 + seed) * run, br = Math.sin(t * 2.3 + seed * 1.7);
+  let lL = sw * 0.8, lR = -sw * 0.8, aL = -sw * 0.9, aR = sw * 0.9, zL = 0.1 + br * 0.03 + run * 0.12, zR = -zL;
+  const air = o.air || 0, sit = o.sit || 0, arms = o.arms || 0;
+  if (sit) { lL = lR = -1.45; aL = aR = -0.5; zL = 0.15; zR = -0.15; }
+  if (air) { lL += (-0.6 - lL) * air; lR += (0.4 - lR) * air; aL += (-0.4 - aL) * air; aR += (-0.4 - aR) * air; zL += (1.8 - zL) * air; zR += (-1.8 - zR) * air; }
+  if (arms === 1) { const w = Math.sin(t * 10 + seed) * 0.35; aL = aR = -0.3; zL = 2.3 + w; zR = -2.3 + w; }
+  else if (arms === 2) { aL = aR = -1.35; zL = 0.18; zR = -0.18; }
+  else if (arms === 3) { aL = aR = -2.9; zL = 0.75; zR = -0.75; }
+  else if (arms === 4) { const w = Math.sin(t * 22 + seed); aL = -1 + w * 0.8; aR = -1 - w * 0.8; zL = 1.6 + w * 0.4; zR = -1.6 + w * 0.4; lL = w * 0.9; lR = -w * 0.9; }
+  if (o.kick) { const kk = o.kick; lR = lR * (1 - kk) - 1.35 * kk; lL = lL * (1 - kk) + 0.35 * kk; }
+  if (o.swing != null) { aR = o.swing; zR = o.swingZ != null ? o.swingZ : -0.35; }
+  P.legL.rotation.x = lL; P.legR.rotation.x = lR;
+  P.armL.rotation.set(aL, 0, zL); P.armR.rotation.set(aR, 0, zR);
+  P.head.rotation.x = (o.nod || 0) + br * 0.03; P.head.position.y = P.hy + br * 0.006;
+}
+// 자리 옮기고 걷고 뛰는 움직임. face: 바라볼 각도(라디안, 없으면 움직이는 방향), lift: 띄울 높이
+const MP = { t: 0, seed: 0, run: 0 };
 export function moveMochi(c, x, z, t, dt, { face = null, lift = 0, seed = 0 } = {}) {
   const dx = x - c.px, dz = z - c.pz, moved = Math.hypot(dx, dz) > 0.004;
   if (moved && face == null) face = Math.atan2(dx, dz);
   c.px = x; c.pz = z;
   c.run += ((moved ? 1 : 0) - c.run) * Math.min(1, dt * 12);
   if (face != null) { let d = face - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.yaw += d * Math.min(1, dt * 14); }
-  const hop = Math.abs(Math.sin(t * 13 + seed)) * 0.16 * c.run;
+  const hop = Math.abs(Math.sin(t * 13 + seed)) * 0.07 * c.run;
   c.g.position.set(x, hop + lift, z); c.g.rotation.y = c.yaw;
-  const sq = 0.05 * c.run * Math.sin(t * 26 + seed), base = c.body.scale.y;
-  c.body.rotation.z = Math.sin(t * 13 + seed) * 0.08 * c.run;
+  c.body.rotation.z = Math.sin(t * 13 + seed) * 0.05 * c.run;
+  c.body.rotation.x = 0.12 * c.run;      // 달릴 때 살짝 앞으로
+  MP.t = t; MP.seed = seed; MP.run = c.run; poseMochi(c, MP);
   c.shadow.position.x = x; c.shadow.position.z = z;
   if (c.ring) { c.ring.position.x = x; c.ring.position.z = z; }
-  return sq + base * 0;
+  return 0;
+}
+
+// 구경꾼: 벤치에 앉은 사람. 응원하면 만세 + 폴짝
+const FAN_COLS = ["ff9db5", "9bd88a", "ffd66b", "8ecbff", "c3a6ff", "ffb067", "8fe0d2", "fff8ee", "c08a62"];
+export function makeFan(rng, x, seatY, z, yaw = 0, k = 0.74) {
+  const look = { c: 0, f: (rng() * 6) | 0, h: [0, 1, 2, 3, 4, 5, 6, 7, 8][(rng() * 9) | 0], m: 0, a: rng() < 0.3 ? 1 + ((rng() * 8) | 0) : 0, hex: FAN_COLS[(rng() * FAN_COLS.length) | 0], sk: 1 + ((rng() * 5) | 0), hc: 1 + ((rng() * (rng() < 0.8 ? 4 : 7)) | 0) };
+  const c = makeMochi(look, { r: 0.66 * k });
+  const y = seatY - 0.3 * k;
+  c.g.position.set(x, y, z); c.g.rotation.y = yaw;
+  return { c, y, ph: rng() * 6.28, sp: 2.4 + rng() * 1.6, cheerK: 0 };
+}
+const FP = { t: 0, seed: 0, run: 0, sit: 1, arms: 0, nod: 0 };
+export function fanTick(f, t, cheer) {
+  f.cheerK += ((cheer ? 1 : 0) - f.cheerK) * 0.15;
+  const on = f.cheerK > 0.5;
+  f.c.g.position.y = f.y + (on ? Math.abs(Math.sin(t * 8 + f.ph)) * 0.28 : Math.abs(Math.sin(t * f.sp + f.ph)) * 0.015);
+  FP.t = t; FP.seed = f.ph; FP.arms = on ? 1 : 0; FP.nod = on ? -0.15 : Math.sin(t * 0.7 + f.ph) * 0.08;
+  poseMochi(f.c, FP);
 }

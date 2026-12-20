@@ -49,7 +49,9 @@ main { width: 100%; max-width: 1040px; margin: 0 auto; padding: 24px 16px 40px; 
 .closet { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .closet h1 { margin: 0; }
 .closet .lead { color: var(--muted); margin: 0 0 4px; max-width: 30em; }
-.pick { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; width: 100%; }
+.pick { display: grid; grid-template-columns: 66px 1fr; gap: 10px; align-items: center; width: 100%; }
+.pick .optlabel { word-break: keep-all; }
+.swatch.tone { width: 34px; height: 34px; border-width: 3px; }
 .swatches, .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { width: 42px; height: 42px; border-radius: 50%; border: 4px solid; padding: 0; }
 .swatch[aria-pressed="true"], .swatch.custom.on { outline: 3px solid var(--navy); outline-offset: 3px; }

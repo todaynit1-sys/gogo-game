@@ -1,6 +1,6 @@
 # 한판 오락실 3D 소품 묶음 만들기 (Blender 5.x)
 #   "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b -P tools/blender/make_kit.py -- [미리보기.png]
-# 결과: public/models/kit.glb  (떡 캐릭터, 화분, 벤치, 물탱크, 옥탑, 실외기, 파라솔, 건물, 볼링핀, 라켓 …)
+# 결과: public/models/kit.glb  (사람 캐릭터 부위·머리 모양·모자, 화분, 벤치, 물탱크, 옥탑, 실외기, 파라솔, 건물, 볼링핀, 라켓 …)
 # 색은 전부 재질 색(텍스처 없음)이라 파일이 작다. 캐릭터 몸 색은 게임에서 재질 "body"/"dark" 를 갈아 끼운다.
 import bpy, bmesh, math, os, sys, random
 from mathutils import Vector, Matrix, Euler
@@ -46,14 +46,15 @@ class Asset:
         if mat not in self.slots:
             self.slots.append(mat)
         return self.slots.index(mat)
-    def add(self, tb, mat, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1), smooth=True):
+    def add(self, tb, mat, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1), smooth=True, recalc=True):
         mx = Matrix.Translation(Vector(loc)) @ Euler(rot).to_matrix().to_4x4() @ Matrix.Diagonal((*scale, 1))
         tb.transform(mx)
         i = self.slot(mat)
         for f in tb.faces:
             f.material_index = i
             f.smooth = smooth
-        bmesh.ops.recalc_face_normals(tb, faces=tb.faces)
+        if recalc:
+            bmesh.ops.recalc_face_normals(tb, faces=tb.faces)
         tmp = bpy.data.meshes.new("tmp")
         tb.to_mesh(tmp); tb.free()
         self.bm.from_mesh(tmp)
@@ -127,11 +128,16 @@ class Asset:
                     if z0 <= z <= z1: f.material_index = self.slot(bm_)
         bmesh.ops.recalc_face_normals(tb, faces=tb.faces)
         tmp = bpy.data.meshes.new("tmp"); tb.to_mesh(tmp); tb.free(); self.bm.from_mesh(tmp); bpy.data.meshes.remove(tmp)
-    def done(self, split=38):
+    def done(self, split=38, pivot=None):
+        """pivot: 이 점이 물체의 원점(게임에서 돌리는 관절 자리)이 된다."""
+        if pivot:
+            bmesh.ops.translate(self.bm, vec=-Vector(pivot), verts=self.bm.verts)
         me = bpy.data.meshes.new(self.name)
         self.bm.to_mesh(me); self.bm.free()
         for m in self.slots: me.materials.append(m)
         ob = bpy.data.objects.new(self.name, me)
+        if pivot:
+            ob.location = Vector(pivot)
         bpy.context.scene.collection.objects.link(ob)
         es = ob.modifiers.new("split", "EDGE_SPLIT"); es.split_angle = math.radians(split)
         return ob
@@ -153,37 +159,234 @@ LAMP = M("lamp", "#fff2b8", 0.4, emit="#ffe9a8", strength=4)
 ROOFB = M("roofblue", "#7b8fc0", 0.6); TANKC = M("tank", "#e9d6b4", 0.6)
 ACW = M("acwhite", "#e7e3da", 0.5); ACD = M("acdark", "#6f7690", 0.5)
 
-# ── 떡 캐릭터 (발밑이 원점, 얼굴은 -Y = 게임의 +Z) ──
-def mochi():
-    a = Asset("mochi")
-    def pear(v):      # 아래가 살짝 퍼지고 바닥이 눌린 떡 모양
-        t = min(1, max(0, (v.z + 0.66) / 1.32))
-        k = 1 + 0.1 * (1 - t) ** 1.5 - 0.03 * t
-        z = v.z if v.z > -0.5 else -0.5 + (v.z + 0.5) * 0.45
-        return Vector((v.x * k, v.y * k, z))
-    a.sphere(BODY, 0.66, (0, 0, 0.64), (1, 1, 0.92), seg=32, rings=20, fn=pear)
-    for e in (-1, 1):
-        a.sphere(INK, 0.085, (e * 0.21, -0.585, 0.78), (1, 0.75, 1.12), seg=14, rings=10)
-        a.sphere(WHITE, 0.03, (e * 0.21 + 0.03, -0.645, 0.815), seg=8, rings=6)
-        a.sphere(WHITE, 0.014, (e * 0.21 - 0.03, -0.652, 0.765), seg=6, rings=4)
-        a.sphere(BLUSH, 0.105, (e * 0.385, -0.5, 0.63), (1, 0.35, 0.68), rot=(0, 0, e * 0.6), seg=12, rings=8)
-        a.sphere(DARK, 0.155, (e * 0.27, -0.07, 0.085), (1, 1.25, 0.6), seg=14, rings=8)      # 발
-        a.sphere(BODY, 0.12, (e * 0.66, -0.1, 0.56), (0.75, 0.9, 1.1), rot=(0, e * 0.5, 0), seg=12, rings=8)      # 손
-    a.torus(INK, 0.08, 0.02, (0, -0.655, 0.7), rot=(math.pi / 2, 0, 0), seg=10, tube=6, arc=math.radians(130), start=math.radians(205))      # 웃는 입
-    # 머리 위 새싹
-    a.cyl(G2, 0.022, 0.016, 0.16, (0, 0, 1.3), rot=(0.25, 0, 0), seg=8)
-    a.sphere(G1, 0.1, (0.075, 0.03, 1.4), (1, 0.55, 0.3), rot=(0, 0.5, 0.3), seg=10, rings=6)
-    a.sphere(G3, 0.085, (-0.07, 0.04, 1.38), (1, 0.55, 0.3), rot=(0, -0.6, -0.4), seg=10, rings=6)
-    return a.done(60)
+# ── 사람 캐릭터 (2등신 꼬마). 발밑이 원점, 얼굴은 -Y = 게임의 +Z. 키 약 1.32 (게임에서 r 0.66 일 때) ──
+# 부위마다 따로 내보내고, 물체 원점 = 관절 자리라서 게임이 팔다리를 돌려 움직인다.
+#   p_head(목) · p_torso(원점) · p_armL/p_armR(어깨) · p_legL/p_legR(엉덩이)
+#   hair_*(머리 모양 6가지, 목 기준) · p_cap · hat_*(모자) · acc_*(얼굴 장식)  — 전부 목 기준이라 머리에 그대로 붙인다
+# 재질: body = 윗옷(고른 색), dark = 바지·신발, skin = 피부, hair = 머리카락 → 게임이 사람마다 색을 바꾼다
+SKIN = M("skin", "#f6cfae", 0.62)
+HAIR = M("hair", "#4a3226", 0.5)
+SHOE = M("shoe", "#2b2d6e", 0.5)
+GOLD = M("gold", "#ffcf3f", 0.3, metal=0.5)
+CHEF = M("chef", "#fffdf6", 0.75)
+PINK = M("pink", "#ffb3c4", 0.7)
+GLASSD = M("shade", "#2b2d4e", 0.15, metal=0.3)
+TAPE = M("tape", "#f3d9b8", 0.8)
+NECK = (0, 0, 0.6)
+HC = Vector((0, 0, 0.93)); HR = 0.36
+HAIR_C = Vector((0, 0.012, 0.945)); HAIR_R = 0.392; HAIR_S = (1.07, 1.04, 0.97)
 
-def cap():
-    a = Asset("cap")
-    tb = bmesh.new(); bmesh.ops.create_uvsphere(tb, u_segments=24, v_segments=12, radius=0.62)
-    bmesh.ops.delete(tb, geom=[v for v in tb.verts if v.co.z < -0.02], context="VERTS")
-    a.add(tb, DARK, (0, 0, 0.9), scale=(1, 1, 0.62))
-    a.cyl(DARK, 0.4, 0.4, 0.045, (0, -0.52, 0.925), seg=20, scale=(0.9, 0.75, 1))      # 챙
-    a.sphere(WHITE, 0.06, (0, 0, 1.29), (1, 1, 0.6), seg=10, rings=6)
+def sph_pt(ph, el, r=HAIR_R, c=HAIR_C, s=HAIR_S):
+    """머리카락 껍질 위의 점: ph 0 = 정면(-Y), +면 왼쪽(+X). el 위로 올린 각."""
+    return Vector((c.x + math.sin(ph) * math.cos(el) * r * s[0], c.y - math.cos(ph) * math.cos(el) * r * s[1], c.z + math.sin(el) * r * s[2]))
+
+def person_head():
+    a = Asset("p_head")
+    a.sphere(SKIN, HR, HC, (1.06, 1, 0.95), seg=24, rings=16)
+    for e in (-1, 1):
+        a.sphere(SKIN, 0.07, (e * 0.372, 0.02, 0.9), (0.55, 0.8, 1), seg=8, rings=6)      # 귀
+        a.sphere(INK, 0.066, (e * 0.13, -0.314, 0.9), (0.8, 0.5, 1.22), seg=12, rings=8)      # 눈
+        a.sphere(WHITE, 0.023, (e * 0.13 + 0.021, -0.345, 0.93), seg=6, rings=4)
+        a.sphere(WHITE, 0.011, (e * 0.13 - 0.019, -0.348, 0.873), seg=6, rings=4)
+        a.sphere(BLUSH, 0.06, (e * 0.228, -0.26, 0.815), (1, 0.4, 0.6), rot=(0, 0, e * 0.5), seg=10, rings=6)
+    a.torus(INK, 0.046, 0.013, (0, -0.336, 0.8), rot=(math.pi / 2, 0, 0), seg=10, tube=5, arc=math.radians(130), start=math.radians(205))      # 웃는 입
+    return a.done(60, NECK)
+
+def shell(a, mat, front, side, back, flare=0.0, seg=24, rings=16):
+    """머리 위를 덮는 머리카락 껍질. front/side/back: 남길 높이(-1 아래 ~ 1 꼭대기). flare: 아래쪽을 바깥으로 벌림."""
+    tb = bmesh.new(); bmesh.ops.create_uvsphere(tb, u_segments=seg, v_segments=rings, radius=HAIR_R)
+    # 잘린 선 아래 점들을 그 세로줄의 잘린 자리로 끌어올려 합친다 → 계단 없이 매끈한 머리선
+    bmesh.ops.delete(tb, geom=[v for v in tb.verts if v.co.z < -HAIR_R * 0.999], context="VERTS")
+    for v in tb.verts:
+        x, y, z = v.co.x / HAIR_R, v.co.y / HAIR_R, v.co.z / HAIR_R
+        h = math.hypot(x, y)
+        if h < 1e-6: continue
+        f = -y / h
+        thr = side + (front - side) * (f ** 0.8) if f > 0 else side + (back - side) * (-f)
+        if z < thr:
+            s = math.sqrt(max(0.0, 1 - thr * thr))
+            v.co = Vector((x / h * s * HAIR_R, y / h * s * HAIR_R, thr * HAIR_R))
+    bmesh.ops.remove_doubles(tb, verts=tb.verts, dist=1e-4)
+    bmesh.ops.dissolve_degenerate(tb, edges=tb.edges, dist=1e-4)
+    if flare:
+        for v in tb.verts:
+            if v.co.z < 0:
+                k = 1 + flare * (-v.co.z / HAIR_R)
+                v.co.x *= k; v.co.y *= k if v.co.y > 0 else 1 + (k - 1) * 0.4
+    a.add(tb, mat, HAIR_C, (0, 0, 0), HAIR_S, recalc=False)
+
+def bangs(a, n=5, spread=0.3, el=0.4, size=0.1):
+    for i in range(n):
+        ph = (i - (n - 1) / 2) * spread
+        p = sph_pt(ph, el, HAIR_R * 0.97)
+        a.sphere(HAIR, size, p, (1.05, 0.5, 0.95), rot=(0.35, 0, ph), seg=8, rings=6)
+
+def hair_short():
+    a = Asset("hair_short"); shell(a, HAIR, 0.4, -0.12, -0.55); bangs(a)
+    return a.done(70, NECK)
+
+def hair_bob():
+    a = Asset("hair_bob"); shell(a, HAIR, 0.42, -0.72, -0.78, flare=0.22); bangs(a, 6, 0.27, 0.42, 0.095)
+    return a.done(70, NECK)
+
+def hair_pony():
+    a = Asset("hair_pony"); shell(a, HAIR, 0.4, -0.12, -0.45); bangs(a, 4, 0.36, 0.4, 0.105)
+    a.sphere(CORAL, 0.05, (0, 0.4, 1.03), seg=8, rings=6)      # 머리끈
+    a.sphere(HAIR, 1, (0, 0.47, 0.88), (0.1, 0.1, 0.2), rot=(-0.45, 0, 0), seg=10, rings=8)
+    a.sphere(HAIR, 1, (0, 0.5, 0.74), (0.075, 0.075, 0.1), seg=8, rings=6)
+    return a.done(70, NECK)
+
+def hair_spiky():
+    a = Asset("hair_spiky"); shell(a, HAIR, 0.42, -0.05, -0.5)
+    spikes = [(-0.5, 0.5), (0, 0.55), (0.5, 0.5), (-1.3, 0.55), (1.3, 0.55), (-2.2, 0.6), (2.2, 0.6), (3.14, 0.55), (0, 1.1), (-1.6, 1.05), (1.6, 1.05), (3.14, 1.05)]
+    for ph, el in spikes:
+        p = sph_pt(ph, el, HAIR_R * 0.92); d = (p - HAIR_C).normalized()
+        d = (d + Vector((0, 0, 0.5))).normalized() if el < 0.9 else d
+        tb = bmesh.new(); bmesh.ops.create_cone(tb, cap_ends=True, segments=6, radius1=0.085, radius2=0.0, depth=0.2)
+        bmesh.ops.translate(tb, vec=Vector((0, 0, 0.1)), verts=tb.verts)
+        a.add(tb, HAIR, p, d.to_track_quat("Z", "Y").to_euler(), smooth=False)
+    return a.done(40, NECK)
+
+def dome(a, mat, r, c, s, cut=-0.02, seg=20, rings=12):
+    tb = bmesh.new(); bmesh.ops.create_uvsphere(tb, u_segments=seg, v_segments=rings, radius=r)
+    bmesh.ops.delete(tb, geom=[v for v in tb.verts if v.co.z < cut * r], context="VERTS")
+    a.add(tb, mat, c, (0, 0, 0), s, recalc=False)
+
+def p_cap():
+    a = Asset("p_cap")
+    dome(a, DARK, 0.42, (0, 0.012, 1.0), (1.06, 1.06, 0.8))
+    a.cyl(DARK, 0.26, 0.26, 0.03, (0, -0.4, 1.02), rot=(-0.14, 0, 0), seg=16, scale=(1, 0.72, 1))      # 챙
+    a.sphere(BODY, 0.045, (0, 0.012, 1.335), (1, 1, 0.6), seg=8, rings=5)
+    a.sphere(BODY, 1, (0, -0.33, 1.2), (0.11, 0.05, 0.075), rot=(-0.6, 0, 0), seg=10, rings=6)      # 앞 배지
+    return a.done(50, NECK)
+
+def hat_ribbon():
+    a = Asset("hat_ribbon")
+    for e in (-1, 1):
+        a.sphere(CORAL, 0.1, (0.2 + e * 0.085, 0.02, 1.27 + e * 0.02), (1, 0.42, 0.7), rot=(0, e * 0.35, 0.5), seg=10, rings=6)
+    a.sphere(CORAL, 0.045, (0.2, -0.01, 1.27), seg=8, rings=5)
+    return a.done(50, NECK)
+
+def hat_crown():
+    a = Asset("hat_crown")
+    a.cyl(GOLD, 0.17, 0.19, 0.09, (0, 0.02, 1.35), seg=14, caps=False)
+    for k in range(6):
+        ang = k * math.tau / 6
+        a.cyl(GOLD, 0.045, 0.0, 0.1, (math.sin(ang) * 0.175, 0.02 - math.cos(ang) * 0.175, 1.44), seg=5)
+        a.sphere(GOLD, 0.022, (math.sin(ang) * 0.175, 0.02 - math.cos(ang) * 0.175, 1.495), seg=6, rings=4)
+    a.sphere(CORAL, 0.03, (0, -0.172, 1.35), (1, 0.6, 1), seg=8, rings=5)
+    return a.done(40, NECK)
+
+def hat_flower():
+    a = Asset("hat_flower")
+    c = Vector((0.27, -0.16, 1.2))
+    for k in range(5):
+        ang = k * math.tau / 5
+        a.sphere(PINK, 0.05, c + Vector((math.cos(ang) * 0.055, -0.02, math.sin(ang) * 0.055)), (1, 0.45, 1), seg=8, rings=5)
+    a.sphere(YELL, 0.035, c + Vector((0, -0.04, 0)), seg=8, rings=5)
+    return a.done(50, NECK)
+
+def hat_cat():
+    a = Asset("hat_cat")
+    for e in (-1, 1):
+        tb = bmesh.new(); bmesh.ops.create_cone(tb, cap_ends=True, segments=4, radius1=0.11, radius2=0.0, depth=0.2)
+        a.add(tb, HAIR, (e * 0.2, 0.03, 1.33), (0, e * 0.4, math.pi / 4), smooth=False)
+        tb = bmesh.new(); bmesh.ops.create_cone(tb, cap_ends=True, segments=3, radius1=0.06, radius2=0.0, depth=0.13)
+        a.add(tb, PINK, (e * 0.205, -0.03, 1.32), (0, e * 0.4, 0), smooth=False)
+    return a.done(30, NECK)
+
+def hat_phones():
+    a = Asset("hat_phones")
+    a.torus(CORAL, 0.43, 0.028, (0, 0.02, 0.95), rot=(math.pi / 2, 0, 0), seg=16, tube=5, arc=math.pi, start=0)
+    for e in (-1, 1):
+        a.cyl(INK, 0.1, 0.1, 0.08, (e * 0.42, 0.02, 0.92), rot=(0, math.pi / 2, 0), seg=14)
+        a.cyl(CORAL, 0.07, 0.07, 0.02, (e * 0.465, 0.02, 0.92), rot=(0, math.pi / 2, 0), seg=12)
+    return a.done(40, NECK)
+
+def hat_horn():
+    a = Asset("hat_horn")
+    for e in (-1, 1):
+        a.cyl(YELL, 0.06, 0.0, 0.18, (e * 0.15, -0.06, 1.36), rot=(0, e * 0.35, 0), seg=8)
+    return a.done(40, NECK)
+
+def acc_glasses():
+    a = Asset("acc_glasses")
+    for e in (-1, 1):
+        a.torus(INK, 0.085, 0.013, (e * 0.13, -0.355, 0.9), rot=(math.pi / 2, 0, 0), seg=16, tube=5)
+    a.box(INK, (0.08, 0.015, 0.015), (0, -0.365, 0.92), bevel=0)
+    return a.done(40, NECK)
+
+def acc_sun():
+    a = Asset("acc_sun")
+    for e in (-1, 1):
+        a.sphere(GLASSD, 0.095, (e * 0.13, -0.35, 0.9), (1, 0.3, 0.8), seg=12, rings=6)
+    a.box(INK, (0.36, 0.02, 0.025), (0, -0.36, 0.945), bevel=0)
+    return a.done(40, NECK)
+
+def acc_band():
+    a = Asset("acc_band")
+    a.box(TAPE, (0.12, 0.02, 0.045), (-0.2, -0.29, 0.86), rot=(0, 0, -0.55), bevel=0.01, seg=1)
+    a.box(TAPE, (0.12, 0.02, 0.045), (-0.2, -0.29, 0.86), rot=(0, 0, 0.55), bevel=0.01, seg=1)
+    return a.done(40, NECK)
+
+def person_torso():
+    a = Asset("p_torso")
+    a.lathe(BODY, [(0.0, 0.24), (0.17, 0.245), (0.205, 0.29), (0.2, 0.38), (0.185, 0.47), (0.16, 0.54), (0.105, 0.6), (0.0, 0.615)], seg=16, scale=(1, 0.8, 1))
+    a.sphere(DARK, 0.19, (0, 0, 0.27), (1.03, 0.84, 0.55), seg=14, rings=8)      # 바지 허리
+    a.torus(DARK, 0.1, 0.022, (0, 0, 0.595), seg=14, tube=5, scale=(1, 0.85, 1))      # 옷깃
     return a.done(50)
+
+def person_arm(e, name):
+    a = Asset(name); x = e * 0.215
+    a.sphere(BODY, 0.078, (x, 0, 0.545), seg=10, rings=6)
+    a.cyl(BODY, 0.074, 0.066, 0.1, (x, 0, 0.49), seg=10)
+    a.cyl(SKIN, 0.05, 0.047, 0.15, (x, 0, 0.385), seg=8)
+    a.sphere(SKIN, 0.064, (x, -0.005, 0.3), (1, 0.9, 1.05), seg=10, rings=6)
+    return a.done(50, (x, 0, 0.55))
+
+def person_leg(e, name):
+    a = Asset(name); x = e * 0.095
+    a.cyl(DARK, 0.088, 0.072, 0.23, (x, 0, 0.2), seg=10)      # 바지 (그리는 횟수를 줄이려고 다리는 바지·신발 두 재질만)
+    a.sphere(SHOE, 0.085, (x, -0.03, 0.055), (0.85, 1.3, 0.68), seg=10, rings=6)
+    return a.done(50, (x, 0, 0.3))
+
+def hair_twin():      # 양갈래: 귀 옆으로 동그란 다발
+    a = Asset("hair_twin"); shell(a, HAIR, 0.4, -0.15, -0.5); bangs(a, 5, 0.3, 0.42, 0.098)
+    for e in (-1, 1):
+        a.sphere(HAIR, 1, (e * 0.47, 0.06, 0.86), (0.13, 0.12, 0.15), seg=12, rings=8)
+        a.sphere(CORAL, 0.04, (e * 0.385, 0.03, 0.93), seg=6, rings=4)
+    return a.done(70, NECK)
+
+def hair_curly():     # 뽀글 머리: 작은 공을 잔뜩 붙인 풍성한 머리
+    a = Asset("hair_curly"); shell(a, HAIR, 0.45, -0.3, -0.7, flare=0.1)
+    pts = []
+    for el, n, sk in ((1.35, 3, 0.0), (0.95, 7, 0.2), (0.55, 10, 0.0), (0.12, 10, 0.15), (-0.3, 8, 0.3)):
+        for i in range(n):
+            ph = (i / n) * math.tau + sk
+            if el < 0.7 and abs(math.atan2(math.sin(ph), math.cos(ph))) < (0.95 if el < 0.35 else 0.55): continue      # 얼굴 앞은 비운다
+            pts.append(sph_pt(ph, el, HAIR_R * 1.04))
+    for p in pts:
+        a.sphere(HAIR, 0.112, p, seg=7, rings=5)
+    return a.done(70, NECK)
+
+def hair_topbun():    # 똥머리: 정수리에 하나
+    a = Asset("hair_topbun"); shell(a, HAIR, 0.42, -0.2, -0.55); bangs(a, 5, 0.3, 0.42, 0.098)
+    a.sphere(HAIR, 0.13, (0, 0.04, 1.39), (1, 1, 0.85), seg=12, rings=8)
+    a.torus(CORAL, 0.085, 0.022, (0, 0.04, 1.3), seg=14, tube=5)
+    return a.done(70, NECK)
+
+def hat_beanie():     # 털모자: 옷 색(body) + 흰 띠 + 방울
+    a = Asset("hat_beanie")
+    dome(a, BODY, 0.45, (0, 0.012, 1.02), (1.06, 1.06, 0.82))
+    a.cyl(CHEF, 0.485, 0.485, 0.1, (0, 0.012, 1.04), seg=24, scale=(1.0, 1.0, 1))
+    a.sphere(CHEF, 0.08, (0, 0.012, 1.39), seg=10, rings=8)
+    return a.done(50, NECK)
+
+def person():
+    return [person_head(), person_torso(), person_arm(1, "p_armL"), person_arm(-1, "p_armR"), person_leg(1, "p_legL"), person_leg(-1, "p_legR"),
+            hair_short(), hair_spiky(), hair_bob(), hair_twin(), hair_pony(), hair_curly(), hair_topbun(),
+            p_cap(), hat_beanie(), hat_ribbon(), hat_crown(), hat_flower(), hat_cat(), hat_phones(), hat_horn(),
+            acc_glasses(), acc_sun(), acc_band()]
 
 def racket():
     a = Asset("racket")      # 손잡이 아래가 원점, 위(+Z)로 뻗는다
@@ -364,38 +567,100 @@ def building(name, w, d, h, wall, trim, floors, cols, lit=0.45):
     a.cyl(STEEL, 0.04, 0.04, 2.2, (-w * 0.3, d * 0.3, h + 1.1), seg=6)
     return a.done()
 
-objs = [mochi(), cap(), racket(), plant_bush(), plant_blades(), plant_flower(), bench(), tank(), ac(), hut(), parasol(), pole(), crate(), pin(),
+people = person()
+objs = people + [racket(), plant_bush(), plant_blades(), plant_flower(), bench(), tank(), ac(), hut(), parasol(), pole(), crate(), pin(),
         building("bldg_a", 7, 6, 22, "#eeb690", "#d99a78", 9, 4, 0.5),
         building("bldg_b", 9, 7, 15, "#dc9c88", "#c07f70", 6, 5, 0.4),
         building("bldg_c", 6, 6, 30, "#c98d95", "#a96f7c", 12, 3, 0.55),
         building("bldg_d", 11, 8, 11, "#f3cba2", "#dba97c", 4, 6, 0.35)]
 
 tris = 0
+TRI = {}
 for o in objs:
-    o.data.calc_loop_triangles(); tris += len(o.data.loop_triangles)
+    o.data.calc_loop_triangles(); TRI[o.name] = len(o.data.loop_triangles); tris += TRI[o.name]
 print("KIT objects", len(objs), "triangles", tris)
+core = sum(TRI[n] for n in ("p_head", "p_torso", "p_armL", "p_armR", "p_legL", "p_legR"))
+print("PERSON core", core, "hair", {n: TRI[n] for n in TRI if n.startswith("hair_")}, "hats", {n: TRI[n] for n in TRI if n.startswith(("hat_", "p_cap", "acc_"))})
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_apply=True, export_yup=True, export_texcoords=False, export_cameras=False, export_lights=False, export_animations=False)
 print("WROTE", OUT, os.path.getsize(OUT) // 1024, "KB")
 
-# ── 미리보기 그림 ──
+# ── 미리보기 그림: 사람 캐릭터 여러 명 (색·머리·모자·자세를 바꿔 가며) ──
 if PREVIEW:
-    x = -13
     for o in objs:
-        wdt = max(o.dimensions.x, 1.2)
-        big = o.name.startswith("bldg")
-        s = 0.2 if big else (2.2 if o.name in ("mochi", "cap", "racket", "pin") else 1)
-        if big and x < 100: x = 100 - 13
-        o.scale = (s, s, s); x += wdt * s / 2; o.location = ((x - 100) if big else x, 14 if big else 0, 0); x += wdt * s / 2 + 0.7
-    x = 13
+        o.hide_render = True
+    BYN = {o.name: o for o in objs}
     sc = bpy.context.scene
+    NM = [0]
+    def colm(base, hexs):
+        NM[0] += 1
+        src = MATS[base]; m = src.copy(); m.name = base + "_pv%d" % NM[0]
+        m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*rgb(hexs), 1)
+        return m
+    def put(name, mats, parent, loc=None, rx=0.0, rz=0.0, s=1.0):
+        src = BYN[name]; o = src.copy(); o.hide_render = False
+        sc.collection.objects.link(o)
+        for slot in o.material_slots:
+            if slot.material and slot.material.name in mats:
+                nm = slot.material.name; slot.link = "OBJECT"; slot.material = mats[nm]
+        o.parent = parent
+        o.location = src.location if loc is None else Vector(loc)
+        o.rotation_mode = "YXZ"; o.rotation_euler = (rx, -rz, 0)
+        o.scale = (s, s, s)
+        return o
+    def char(x, y, body, dark, skin, hair, style, hat=None, acc=None, pose=None, yaw=0.0, lift=0.0, racket=False, s=1.0):
+        pose = pose or {}
+        root = bpy.data.objects.new("pv_root", None); sc.collection.objects.link(root)
+        root.location = (x, y, lift); root.rotation_euler = (0, 0, yaw); root.scale = (s, s, s)
+        body_g = bpy.data.objects.new("pv_body", None); sc.collection.objects.link(body_g); body_g.parent = root
+        body_g.rotation_euler = (pose.get("lean", 0), 0, 0)
+        mats = {"body": colm("body", body), "dark": colm("dark", dark), "skin": colm("skin", skin), "hair": colm("hair", hair)}
+        put("p_torso", mats, body_g)
+        head = put("p_head", mats, body_g, rx=pose.get("head", 0))
+        put("hair_" + style, mats, head, loc=(0, 0, 0))
+        if hat: put(hat, mats, head, loc=(0, 0, 0))
+        if acc: put(acc, mats, head, loc=(0, 0, 0))
+        out = 0.1
+        aL = put("p_armL", mats, body_g, rx=pose.get("aL", 0), rz=pose.get("zL", out))
+        aR = put("p_armR", mats, body_g, rx=pose.get("aR", 0), rz=pose.get("zR", -out))
+        put("p_legL", mats, body_g, rx=pose.get("lL", 0))
+        put("p_legR", mats, body_g, rx=pose.get("lR", 0))
+        if racket:
+            put("racket", {}, aR, loc=(0, -0.02, -0.26), rx=math.pi * 0.75, s=0.7)
+        return root
+    SK = ["#ffe0c4", "#f6cfae", "#eebb8e", "#d9a071", "#b57a50", "#8a5a3a"]
+    HC_ = ["#2e2530", "#4a3226", "#7a4a2a", "#c48a3e", "#e9c46a", "#a8473a", "#3d4f8f", "#5a3a6e"]
+    run = {"lL": 0.7, "lR": -0.7, "aL": -0.8, "aR": 0.8}
+    jump = {"lL": -0.5, "lR": 0.35, "aL": -0.4, "aR": -0.4, "zL": 2.2, "zR": -2.2}
+    sit = {"lL": -1.45, "lR": -1.45, "aL": -0.45, "aR": -0.45}
+    cast = [
+        dict(body="#ff9db5", dark="#e56b8c", skin="#fcd2b0", hair="#5b3a29", style="short"),
+        dict(body="#8ecbff", dark="#4d9be0", skin="#ffe4d0", hair="#2f2633", style="bob", hat="p_cap", pose=run, yaw=-0.5),
+        dict(body="#ffd66b", dark="#e3a820", skin="#efbb90", hair="#94603a", style="pony", acc="acc_glasses", pose=jump, lift=0.25, yaw=0.6),
+        dict(body="#9bd88a", dark="#5fae55", skin="#cf9467", hair="#2f2633", style="spiky", hat="hat_phones"),
+        dict(body="#c3a6ff", dark="#8a63e0", skin="#ffe4d0", hair="#f0c35c", style="twin", hat="hat_ribbon"),
+        dict(body="#ffb067", dark="#e9772b", skin="#93603f", hair="#2f2633", style="topbun", hat="hat_flower"),
+        dict(body="#9b78e6", dark="#6c54a1", skin="#a990e8", hair="#3a2a5e", style="spiky", hat="hat_horn", yaw=0.4),
+        dict(body="#fff8ee", dark="#c9b79f", skin="#93603f", hair="#94603a", style="curly", hat="hat_cat", pose=sit, lift=0.17),
+        dict(body="#c08a62", dark="#8a5a3c", skin="#fcd2b0", hair="#e8743b", style="pony", hat="p_cap", racket=True, pose={"aR": -1.3, "zR": -0.35, "lL": -0.3, "lR": 0.3}, yaw=-1.3),
+        dict(body="#ff9db5", dark="#e56b8c", skin="#efbb90", hair="#6fa8ff", style="bob", hat="hat_crown", acc="acc_sun"),
+        dict(body="#8ecbff", dark="#4d9be0", skin="#fcd2b0", hair="#5b3a29", style="short", hat="hat_beanie", acc="acc_band"),
+        dict(body="#9bd88a", dark="#5fae55", skin="#ffe4d0", hair="#f78fb3", style="curly"),
+    ]
+    for i, c in enumerate(cast):
+        row = i // 6; col = i % 6
+        char(-3.5 + col * 1.4, row * 1.6, c["body"], c["dark"], c["skin"], c["hair"], c["style"], c.get("hat"), c.get("acc"), c.get("pose"), c.get("yaw", 0), c.get("lift", 0), c.get("racket", False))
+    # 작게 보일 때(게임 화면 크기) 확인용 무리
+    for i in range(8):
+        c = cast[i]
+        char(4.3 + (i % 4) * 0.62, 2.6 + (i // 4) * 0.8, c["body"], c["dark"], c["skin"], c["hair"], c["style"], c.get("hat"), c.get("acc"), run if i % 2 else None, 0.3, 0, False, 0.45)
     bpy.ops.mesh.primitive_plane_add(size=120, location=(0, 0, 0)); bpy.context.object.data.materials.append(M("floor", "#dcb692", 0.9))
-    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 4; sun.data.color = (1, 0.82, 0.62); sun.rotation_euler = (math.radians(58), 0, math.radians(-40)); sc.collection.objects.link(sun)
-    w = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.6, 0.55, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.9; sc.world = w
-    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); cam.data.lens = 40; sc.collection.objects.link(cam); sc.camera = cam
-    cam.location = (-1, -27, 9); cam.rotation_euler = (math.radians(74), 0, 0)
-    sc.render.resolution_x, sc.render.resolution_y = 1700, 800
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 4; sun.data.color = (1, 0.86, 0.7); sun.rotation_euler = (math.radians(50), 0, math.radians(-35)); sc.collection.objects.link(sun)
+    w = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.62, 0.58, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0; sc.world = w
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); cam.data.lens = 34; sc.collection.objects.link(cam); sc.camera = cam
+    cam.location = (0.6, -10.5, 4.2); cam.rotation_euler = (math.radians(73), 0, 0)
+    sc.render.resolution_x, sc.render.resolution_y = 1800, 820
     for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE", "BLENDER_WORKBENCH"):
         try:
             sc.render.engine = eng; break

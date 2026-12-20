@@ -1,7 +1,8 @@
-// 떡 야구의 3D 구장 — 포수 뒤 높은 자리에서 본 내야. 스트라이크 존·공·글자는 2D 로 그 위에 얹는다.
-import { THREE, createStage, makeMochi, mat, box, mesh, blob } from "./stage3d.js?v=2";
+// 골목 야구의 3D 구장 — 포수 뒤 높은 자리에서 본 내야. 스트라이크 존·공·글자는 2D 로 그 위에 얹는다.
+import { THREE, createStage, makeMochi, poseMochi, mat, box, mesh, blob } from "./stage3d.js?v=3";
 
 let S = null;
+const PP = { t: 0, seed: 0, run: 0, swing: 0, swingZ: -0.4, kick: 0, arms: 0 }, BP = { t: 0, seed: 1, run: 0, arms: 2 };      // poseMochi 옵션 (재사용)
 const MOUND = -14, HOME = [0, 0], BAT = [-2.0, -1.3];
 
 function build(touch, st, thi) {
@@ -44,7 +45,14 @@ export function render(o) {
     }
   }
   const pit = S.chars[0], bat = S.chars[1], w = o.wind || 0;
-  pit.g.position.set(0, 0.22 + w * 0.25, MOUND); pit.g.rotation.y = 0; pit.g.scale.set(1 + w * 0.12, 1 - w * 0.15, 1 + w * 0.12);
+  // 투수: 와인드업하면 오른팔을 뒤로 높이 들고 왼발을 든다
+  pit.g.position.set(0, 0.22, MOUND); pit.g.rotation.y = 0;
+  PP.t = o.t; PP.swing = 2.6 * w; PP.swingZ = -0.4 - 0.3 * w; PP.kick = 0;
+  poseMochi(pit, PP); pit.parts.legL.rotation.x = -1.1 * w; pit.body.rotation.x = -0.15 * w;
+  // 타자: 두 손을 앞으로 모아 방망이를 쥐고, 휘두르는 만큼 몸을 돌린다
+  const swingK = Math.max(0, Math.min(1, ((o.ang ?? -2.3) + 2.3) / 3.4));
+  BP.t = o.t; poseMochi(bat, BP); bat.parts.armL.rotation.z = -0.35; bat.parts.armR.rotation.z = 0.35;
+  bat.body.rotation.y = -0.3 + swingK * 0.8; bat.parts.legR.rotation.x = -0.3 * swingK;
   pit.shadow.position.set(0, 0.24, MOUND);
   bat.g.position.set(BAT[0], 0, BAT[1]); bat.g.rotation.y = Math.PI * 0.62; bat.shadow.position.set(BAT[0], 0.045, BAT[1]);
   S.bat.position.set(BAT[0] + 0.55, 0.95, BAT[1] + 0.25); S.bat.rotation.set(0, -o.ang, 0.25);

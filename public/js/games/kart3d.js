@@ -1,9 +1,9 @@
-// 떡 카트의 3D 무대 — 옥상 위에 깐 고리 트랙, 말랑 쿠션 벽, ? 상자, 떡 운전사가 탄 카트.
+// 골목 카트의 3D 무대 — 옥상 위에 깐 고리 트랙, 말랑 쿠션 벽, ? 상자, 꼬마 운전사가 탄 카트.
 // kart.js 가 필요할 때만 불러온다. render(보기, env, 트랙, 카트 자세, 물건 자세, 따라갈 카트) → { cv, tags }
 // 반복되는 것(벽·관중·고깔·덤불·상자·웅덩이)은 모양·재질을 하나만 만들어 나눠 쓰고, 많은 것은 InstancedMesh 로 한 번에 그린다.
 
-import { THREE, createStage, makeMochi, mat, basic, box, mesh, canvasTex, kit, LW, LH } from "./stage3d.js?v=2";
-import { parseLook } from "../avatar.js?v=3";
+import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, canvasTex, kit, LW, LH } from "./stage3d.js?v=3";
+import { parseLook } from "../avatar.js?v=4";
 
 const KART_COL = [0xff5d73, 0x4d9be0, 0xffa91e, 0x2fae74];      // kart.js 의 KART_COL 과 같게
 const START = 200;                                                 // kart.js 의 START 와 같게
@@ -84,7 +84,7 @@ function build(touch, T) {
   for (const s of [-1, 1]) gate.add(mesh(pillar, pm, 0, 2.6, s * (HW + 1.3)));
   const banner = canvasTex(512, 96, (c, w, h) => {
     c.fillStyle = "#ffd23f"; c.fillRect(0, 0, w, h); c.fillStyle = "#ff5d73"; c.fillRect(0, h - 14, w, 14); c.fillRect(0, 0, w, 10);
-    c.fillStyle = "#2b2d6e"; c.font = "700 56px Jua, 'Malgun Gothic', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("떡 카트 · 출발!", w / 2, h / 2 + 2);
+    c.fillStyle = "#2b2d6e"; c.font = "700 56px Jua, 'Malgun Gothic', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("골목 카트 · 출발!", w / 2, h / 2 + 2);
   });
   const bm = new THREE.MeshStandardMaterial({ map: banner, roughness: 0.7 });
   // 문 안쪽에서 x 가 길 방향이므로, 달려오는 카트가 보는 면은 -x 면(재질 1번)
@@ -95,7 +95,7 @@ function build(touch, T) {
   // 둘이 가까우면(다른 길 구간 위면) 장식을 놓지 않는다
   const clear = (x, z, r) => { const r2 = r * r; for (let i = 0; i < T.N; i++) { const dx = x - T.x[i], dz = z - T.z[i]; if (dx * dx + dz * dz < r2) return false; } return true; };
 
-  // 말랑 쿠션 벽: 하얀·분홍·쑥색 떡을 번갈아 눕혀 둔 모양 (인스턴스 하나)
+  // 말랑 쿠션 벽: 하얀·분홍·연두 쿠션을 번갈아 눕혀 둔 모양 (인스턴스 하나)
   const wallG = new THREE.CapsuleGeometry(0.44, 1.9, 2, 8).rotateZ(Math.PI / 2), wallPos = [];
   for (let i = 0; i < T.N; i += 2) for (const s of [-1, 1]) {
     const l = s * (WALL + 0.55), x = T.x[i] - T.tz[i] * l, z = T.z[i] + T.tx[i] * l;
@@ -128,11 +128,21 @@ function build(touch, T) {
     if (Math.random() < 0.15 || !clear(x, z, WALL + 1.6)) continue;
     fans.push({ x, z, y: 0.45 + row * 0.25, face: Math.atan2(T.tz[j] * s, -T.tx[j] * s), ph: Math.random() * 6.3, sp: 2 + Math.random() * 2 });
   }
-  const fanBody = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 14, 10), mat(0xffffff, 0.6), Math.max(1, fans.length));
-  const fanEye = new THREE.InstancedMesh(new THREE.SphereGeometry(0.065, 6, 5), basic(0x2b2d4e), Math.max(1, fans.length * 2));
-  const fanCols = [0xff9db5, 0x9bd88a, 0xffd66b, 0xa9c8ff, 0xc3a6ff, 0xffb37a, 0x8fe0d2, 0xf7f1e3];
-  fans.forEach((f, n) => fanBody.setColorAt(n, col.set(fanCols[n % fanCols.length])));
-  fanBody.count = fans.length; fanEye.count = fans.length * 2; fanBody.castShadow = true;
+  // 몸(윗옷)·머리(피부)·머리카락·눈·팔을 인스턴스로 — 관중이 많아도 그리는 횟수는 5번
+  const fn = Math.max(1, fans.length);
+  const FG = { torso: new THREE.CylinderGeometry(0.2, 0.27, 0.5, 10), head: new THREE.SphereGeometry(0.36, 14, 10), hair: new THREE.SphereGeometry(0.39, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), eye: new THREE.SphereGeometry(0.06, 6, 5), arm: new THREE.CylinderGeometry(0.07, 0.06, 0.34, 6).translate(0, -0.17, 0) };
+  const fanBody = new THREE.InstancedMesh(FG.torso, mat(0xffffff, 0.6), fn), fanHead = new THREE.InstancedMesh(FG.head, mat(0xffffff, 0.6), fn), fanHair = new THREE.InstancedMesh(FG.hair, mat(0xffffff, 0.5), fn);
+  const fanArm = new THREE.InstancedMesh(FG.arm, mat(0xffffff, 0.6), fn * 2), fanEye = new THREE.InstancedMesh(FG.eye, basic(0x2b2d4e), fn * 2);
+  const fanCols = [0xff9db5, 0x9bd88a, 0xffd66b, 0x8ecbff, 0xc3a6ff, 0xffb067, 0x8fe0d2, 0xfff8ee], skins = [0xffe4d0, 0xfcd2b0, 0xefbb90, 0xcf9467, 0x93603f], hairs = [0x2f2633, 0x5b3a29, 0x94603a, 0xf0c35c, 0x2f2633, 0xe8743b];
+  fans.forEach((f, n) => {
+    const c = fanCols[(n * 3 + (n >> 2)) % fanCols.length];
+    fanBody.setColorAt(n, col.set(c)); fanArm.setColorAt(n * 2, col); fanArm.setColorAt(n * 2 + 1, col);
+    fanHead.setColorAt(n, col.set(skins[(n * 7 + 3) % skins.length])); fanHair.setColorAt(n, col.set(hairs[(n * 5 + 1) % hairs.length]));
+    f.s = 1 + (f.y > 0.5 ? 0.12 : 0); f.y = 0;
+  });
+  for (const m of [fanBody, fanHead, fanHair, fanArm]) m.castShadow = true;
+  fanBody.count = fanHead.count = fanHair.count = fans.length; fanEye.count = fanArm.count = fans.length * 2;
+  sc.add(fanHead, fanHair, fanArm);
   sc.add(fanBody, fanEye);
 
   // 빈 옥상 자리: 덤불(인스턴스)과 블렌더 소품 몇 개
@@ -174,7 +184,7 @@ function build(touch, T) {
   const KM = {
     body: KART_COL.map((c) => mat(c, 0.42)), dark: mat(0x2b2d4e, 0.75), trim: mat(0xfff8ee, 0.55), hub: mat(0xd9dbe8, 0.4),
     flame: basic(0xffa43a, { transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
-    shield: new THREE.MeshStandardMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.3, roughness: 0.1, emissive: 0x2a6aa0, emissiveIntensity: 0.4, depthWrite: false }),
+    shield: new THREE.MeshStandardMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.32, roughness: 0.05, emissive: 0x8a6ad0, emissiveIntensity: 0.3, depthWrite: false }),      // 비눗방울 방패
     blob: basic(0x241a3a, { transparent: true, opacity: 0.32, depthWrite: false }),
   };
   const sparkTex = canvasTex(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 1, 16, 16, 16); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.4, "rgba(255,255,255,.7)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 32, 32); });
@@ -204,28 +214,38 @@ function build(touch, T) {
     return { root, tilt, wheels, fronts, flame, shield, sparks, stars, shadow, driver: null, key: "", pa: 0, spin: 0 };
   });
 
-  // 웅덩이와 폭죽 (미리 만들어 두고 켜고 끈다)
-  const pudG = new THREE.CircleGeometry(1.7, 22).rotateX(-Math.PI / 2), pudM = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.88, emissive: 0x6a4a00, emissiveIntensity: 0.25 });
+  // 비눗물 웅덩이와 종이 로켓 (미리 만들어 두고 켜고 끈다)
+  const pudG = new THREE.CircleGeometry(1.7, 22).rotateX(-Math.PI / 2), pudM = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.8, emissive: 0x3d7fb0, emissiveIntensity: 0.3 });
+  const bubG = new THREE.SphereGeometry(1, 12, 8), bubM = new THREE.MeshStandardMaterial({ color: 0xeaf8ff, roughness: 0.05, transparent: true, opacity: 0.45, emissive: 0x9a7ae0, emissiveIntensity: 0.25, depthWrite: false });
   const puddles = [];
-  for (let i = 0; i < 8; i++) { const p = new THREE.Mesh(pudG, pudM); p.position.y = 0.06; p.visible = false; p.receiveShadow = true; sc.add(p); puddles.push(p); }
-  const fwBody = new THREE.CylinderGeometry(0.2, 0.2, 0.9, 10).rotateX(Math.PI / 2), fwTip = new THREE.ConeGeometry(0.2, 0.42, 10).rotateX(Math.PI / 2), fwM = mat(0xff5d73, 0.45), fwTipM = mat(0xfff8ee, 0.5);
+  for (let i = 0; i < 8; i++) {
+    const p = new THREE.Mesh(pudG, pudM); p.position.y = 0.06; p.visible = false; p.receiveShadow = true;
+    for (const [bx, bz, br] of [[0.6, 0.3, 0.22], [-0.5, -0.4, 0.16], [0.1, -0.8, 0.12], [-0.8, 0.6, 0.1]]) { const b = new THREE.Mesh(bubG, bubM); b.position.set(bx, br * 0.6, bz); b.scale.setScalar(br); p.add(b); }      // 비눗방울
+    sc.add(p); puddles.push(p);
+  }
+  const fwBody = new THREE.CylinderGeometry(0.2, 0.2, 0.9, 10).rotateX(Math.PI / 2), fwTip = new THREE.ConeGeometry(0.2, 0.42, 10).rotateX(Math.PI / 2), fwM = mat(0xfff8ee, 0.8), fwTipM = mat(0xff5d73, 0.6);
+  const finG = box(0.04, 0.32, 0.36), finM = mat(0x6fa8ff, 0.8);      // 종이 날개
   const rockets = [];
   for (let i = 0; i < 6; i++) {
     const g = new THREE.Group();
     g.add(mesh(fwBody, fwM, 0, 0, 0), mesh(fwTip, fwTipM, 0, 0, 0.66));
+    for (let q = 0; q < 3; q++) { const fin = mesh(finG, finM, 0, 0, -0.32); fin.rotation.z = (q * Math.PI * 2) / 3; fin.geometry = finG; fin.position.set(Math.sin((q * Math.PI * 2) / 3) * -0.2, Math.cos((q * Math.PI * 2) / 3) * 0.2, -0.32); g.add(fin); }
     const tail = new THREE.Sprite(sparkM[2]); tail.position.z = -0.7; tail.scale.set(1.3, 1.3, 1); g.add(tail);
     g.visible = false; sc.add(g); rockets.push(g);
   }
 
-  return { st, T, touch, karts, boxes, puddles, rockets, fanBody, fanEye, fans, extra, sparkM, cp: new THREE.Vector3(), ca: 0, fov: 62, orb: 0, first: true, lastT: 0, tags: [null, null, null, null], tagBuf: [[0, 0], [0, 0], [0, 0], [0, 0]] };
+  return { st, T, touch, karts, boxes, puddles, rockets, fanBody, fanEye, fanHead, fanHair, fanArm, fans, extra, sparkM, cp: new THREE.Vector3(), ca: 0, fov: 62, orb: 0, first: true, lastT: 0, tags: [null, null, null, null], tagBuf: [[0, 0], [0, 0], [0, 0], [0, 0]] };
 }
 
+const DRV = { t: 0, seed: 0, run: 0, sit: 1, arms: 2, nod: 0 };
 function setDriver(c, look) {
   if (c.driver) { c.tilt.remove(c.driver.g); }
   const d = makeMochi(parseLook(look.s, look.i), { r: 0.52 });
+  // 앉아서 두 손으로 운전대를 잡은 자세 (상체만 카트 위로 보인다)
+  DRV.t = 0; poseMochi(d, DRV);
   // makeMochi 가 만든 바닥 그림자·고리는 쓰지 않으므로 바로 치운다
   try { d.shadow.geometry.dispose(); d.shadow.material.dispose(); if (d.ring) { d.ring.geometry.dispose(); d.ring.material.dispose(); } } catch {}
-  d.g.position.set(0, 0.62, -0.3);
+  d.g.position.set(0, 0.6, -0.3);
   c.tilt.add(d.g); c.driver = d;
 }
 
@@ -253,7 +273,11 @@ export function render(v, env, T, pose, opose, fol) {
     for (const w of c.wheels) w.rotation.x += roll;
     const steerVis = Math.max(-0.45, Math.min(0.45, -yr * 0.22));
     for (const f of c.fronts) f.rotation.y = steerVis;
-    if (c.driver) c.driver.body.rotation.z = Math.max(-0.2, Math.min(0.2, yr * 0.06));
+    if (c.driver) {
+      const d = c.driver; d.body.rotation.z = Math.max(-0.2, Math.min(0.2, yr * 0.06));
+      DRV.t = t; DRV.seed = i; DRV.arms = fin ? 1 : 2; poseMochi(d, DRV);      // 1등으로 들어오면 만세
+      if (!fin) { const st2 = Math.max(-0.4, Math.min(0.4, -yr * 0.2)); d.parts.armL.rotation.z = 0.18 + st2; d.parts.armR.rotation.z = -0.18 + st2; }      // 운전대 돌리기
+    }
     c.flame.visible = k.bo > 0;
     if (k.bo > 0) { const f = 0.8 + Math.random() * 0.5; c.flame.scale.set(f, f, 0.8 + Math.random() * 0.8); }
     c.shield.visible = k.sh > 0;
@@ -288,15 +312,21 @@ export function render(v, env, T, pose, opose, fol) {
   // 관중: 평소엔 살랑, 출발·결승 때는 폴짝
   const cheer = v.tick < START + 90 || v.nf > 0;
   for (let n = 0; n < S.fans.length; n++) {
-    const f = S.fans[n], y = f.y + Math.abs(Math.sin(t * (cheer ? 8 : f.sp) + f.ph)) * (cheer ? 0.45 : 0.06);
-    dummy.position.set(f.x, y, f.z); dummy.rotation.set(0, f.face, 0); dummy.scale.set(1, 0.9, 1); dummy.updateMatrix(); S.fanBody.setMatrixAt(n, dummy.matrix);
+    const f = S.fans[n], k = f.s, y = Math.abs(Math.sin(t * (cheer ? 8 : f.sp) + f.ph)) * (cheer ? 0.4 : 0.04);
     const cs = Math.cos(f.face), sn = Math.sin(f.face);
+    const at = (lx, ly, lz) => dummy.position.set(f.x + (lx * cs + lz * sn) * k, y + ly * k, f.z + (-lx * sn + lz * cs) * k);
+    dummy.scale.set(k, k, k);
+    at(0, 0.45, 0); dummy.rotation.set(0, f.face, 0); dummy.updateMatrix(); S.fanBody.setMatrixAt(n, dummy.matrix);
+    at(0, 1.02, 0); dummy.updateMatrix(); S.fanHead.setMatrixAt(n, dummy.matrix);
+    at(0, 1.05, -0.02); dummy.updateMatrix(); S.fanHair.setMatrixAt(n, dummy.matrix);
     for (let e = 0; e < 2; e++) {
-      const ex = (e ? 0.16 : -0.16), ez = 0.45;      // 몸 앞쪽(+z)에서 좌우로
-      dummy.position.set(f.x + ex * cs + ez * sn, y + 0.1, f.z - ex * sn + ez * cs); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-      S.fanEye.setMatrixAt(n * 2 + e, dummy.matrix);
+      const sx = e ? 1 : -1, ang = cheer ? 2.3 + Math.sin(t * 10 + f.ph + e) * 0.35 : 0.15 + Math.sin(t * 1.3 + f.ph) * 0.05;
+      at(sx * 0.27, 0.66, 0); dummy.rotation.set(0, f.face, sx * ang); dummy.updateMatrix(); S.fanArm.setMatrixAt(n * 2 + e, dummy.matrix);
+      at(sx * 0.13, 1.0, 0.31); dummy.rotation.set(0, f.face, 0); dummy.scale.set(k * 0.8, k * 1.25, k * 0.5); dummy.updateMatrix(); S.fanEye.setMatrixAt(n * 2 + e, dummy.matrix);
+      dummy.scale.set(k, k, k);
     }
   }
+  S.fanHead.instanceMatrix.needsUpdate = true; S.fanHair.instanceMatrix.needsUpdate = true; S.fanArm.instanceMatrix.needsUpdate = true;
   S.fanBody.instanceMatrix.needsUpdate = true; S.fanEye.instanceMatrix.needsUpdate = true;
 
   // 카메라: 따라가는 카트 뒤에서. 출발 전에는 높은 데서 내려오고, 끝나면 천천히 돈다
@@ -336,7 +366,7 @@ export function render(v, env, T, pose, opose, fol) {
 export function dispose() {
   if (!S) return;
   try {
-    for (const o of [S.boxes, S.fanBody, S.fanEye]) o.dispose();
+    for (const o of [S.boxes, S.fanBody, S.fanEye, S.fanHead, S.fanHair, S.fanArm]) o.dispose();
     S.st.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
     for (const x of S.extra) x.dispose();
   } catch {}

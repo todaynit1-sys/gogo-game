@@ -1,9 +1,10 @@
 // 통통 배구의 3D 무대 — 옆에서 보는 옥상 코트
-import { THREE, createStage, makeMochi, addMochi, removeMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=2";
+import { THREE, createStage, makeMochi, addMochi, removeMochi, poseMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=3";
 
 const K = 1 / 60, GROUND = 470, PR = 40, NET_H = 165 * K, X = (x) => (x - 480) * K, Y = (y) => (GROUND - y) * K;
 const SKY = ["day", "dusk", "night", "dusk"], FLOOR = [0xf1d49a, 0xe9b77c, 0x8f93c4, 0xdba266], EDGE = [0x3f9fd8, 0xd9774f, 0x5a5fa8, 0x3f8f86];
 let S = null;
+const VP = { t: 0, seed: 0, run: 0, air: 0, arms: 0 };      // poseMochi 옵션 (재사용)
 
 function build(touch, thi) {
   const st = createStage({ touch, roofW: 21, roofD: 15, sky: SKY[thi] || "dusk" }), sc = st.scene;
@@ -46,11 +47,18 @@ export function render(s, o) {
     let sq = air ? Math.max(-0.16, Math.min(0.16, -p.vy / 5200)) : Math.sin(s.tick * 0.12 + i) * 0.025;
     const slide = p.dv > 0;
     if (slide) sq = -0.4; else if (p.rc > 0) sq = -0.4 + (11 - p.rc) * 0.035;
+    const moved = Math.abs(x - c.px) > 0.004; c.px = x;
+    c.run += ((moved && !air ? 1 : 0) - c.run) * Math.min(1, st.dt * 12);
     c.g.position.set(x, y, 0);
     c.g.rotation.y = slide ? p.dd * 1.35 : dir * 0.85 + Math.max(-0.5, Math.min(0.5, (X(b.x) - x) * 0.12));
-    c.g.rotation.z = slide ? -p.dd * 0.5 : 0;
-    c.body.scale.set((1 - sq * 0.8) * (PR * K / 0.66), (1 + sq) * (PR * K / 0.66), (1 - sq * 0.8) * (PR * K / 0.66));
-    c.body.rotation.x = p.sm > 0 ? -0.5 : 0;      // 강타할 때 몸을 젖힌다
+    c.g.rotation.z = 0;
+    const k0 = PR * K / 0.66, sqk = slide ? 0 : sq * 0.4;      // 찌그러짐은 살짝만, 나머지는 자세로
+    c.body.scale.set((1 - sqk * 0.8) * k0, (1 + sqk) * k0, (1 - sqk * 0.8) * k0);
+    // 자세: 공중이면 점프(강타면 두 팔 머리 위), 슬라이딩이면 앞으로 몸을 던짐, 착지 직후는 웅크림
+    VP.t = t; VP.seed = i; VP.run = c.run; VP.air = air ? 1 : 0; VP.arms = slide ? 2 : p.sm > 0 ? 3 : 0;
+    poseMochi(c, VP);
+    c.body.rotation.x = slide ? 1.15 : p.sm > 0 ? -0.45 : p.rc > 0 ? 0.3 : 0;
+    c.body.position.y = slide ? 0.12 : 0;
     const sh = Math.max(0.3, 0.64 - y * 0.06); c.shadow.scale.set(sh, 1, sh); c.shadow.position.set(x, 0.04, 0);
   });
   for (let i = s.p.length; i < S.chars.length; i++) if (S.chars[i]) { removeMochi(st.scene, S.chars[i]); S.chars[i] = null; S.keys[i] = ""; }

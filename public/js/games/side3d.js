@@ -5,9 +5,10 @@
 //   g.terrain(h, colW, { soil, grass }); g.mochi(id, look, x, y, {...}); g.rod(...); g.block(...); g.ball(...)
 //   ctx.drawImage(g.close(), 0, 0, W, H)
 
-import { THREE, createStage, makeMochi, mat, basic, box, mesh, LW, LH } from "./stage3d.js?v=2";
+import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, LW, LH } from "./stage3d.js?v=3";
 
 let S = null;
+const SP = { t: 0, seed: 0, run: 0, arms: 0, air: 0 };      // poseMochi 옵션 (재사용)
 
 function build(sig, o) {
   const K = o.K || 1 / 48, baseY = o.baseY ?? LH, fov = o.fov || 30;
@@ -55,13 +56,24 @@ const handle = {
     fp.needsUpdate = true; tp.needsUpdate = true;
     S.land.front.geometry.computeVertexNormals(); S.land.top.geometry.computeVertexNormals();
   },
-  // 떡 캐릭터. (x, y)는 발밑의 2D 좌표, r 반지름(px), yaw 몸 돌리기(0 이면 정면), tilt 기울기
+  // 사람 캐릭터. (x, y)는 발밑의 2D 좌표, r 반지름(px, 키는 약 2r), yaw 몸 돌리기(0 이면 정면), tilt 기울기
+  // 새총: 과녁 도깨비(id 100~)는 보라 피부에 뿔, 날아가는 사람("s")은 몸 가운데를 축으로 돌며 버둥거린다
   mochi(id, look, x, y, o = {}) {
-    const r = (o.r || 20) * S.K, sig = JSON.stringify(look) + "|" + r.toFixed(3) + (o.cap ? "c" : "");
-    const p = piece("m" + id, sig, () => { const c = makeMochi(look, { r, cap: o.cap }); return { c, objs: [c.g] }; });
-    const g = p.c.g;
-    g.position.set(S.X(x), S.Y(y), o.z || 0); g.rotation.set(0, o.yaw || 0, o.tilt || 0);
-    const s = o.scale || 1, sq = o.squash || 0; g.scale.set(s * (1 - sq * 0.8), s * (1 + sq), s * (1 - sq * 0.8));
+    const goblin = S.game === "sling" && +id >= 100, flyer = S.game === "sling" && id === "s";
+    const r = (o.r || 20) * S.K, sig = JSON.stringify(look) + "|" + r.toFixed(3) + (o.cap ? "c" : "") + (goblin ? "g" : "");
+    const p = piece("m" + id, sig, () => { const c = makeMochi(look, { r, cap: o.cap, goblin }); return { c, objs: [c.g] }; });
+    const c = p.c, g = c.g, s = o.scale || 1, sq = o.squash || 0;
+    SP.t = S.t; SP.seed = typeof id === "number" ? id : 7; SP.run = 0; SP.air = 0; SP.arms = S.st.cheer && !goblin ? 1 : 0;
+    if (flyer) {
+      const rz = o.tilt != null ? o.tilt - Math.PI / 2 : 0, h = r * s;      // 머리가 날아가는 쪽을 향한다
+      g.position.set(S.X(x) + Math.sin(rz) * h, S.Y(y) + h - Math.cos(rz) * h, o.z || 0);      // 발이 아니라 몸 가운데를 축으로 돈다
+      g.rotation.set(0, o.tilt != null ? 0.35 : o.yaw || 0, rz);
+      SP.arms = o.tilt != null ? 4 : 3;
+    } else {
+      g.position.set(S.X(x), S.Y(y), o.z || 0); g.rotation.set(0, o.yaw || 0, o.tilt || 0);
+    }
+    g.scale.set(s * (1 - sq * 0.8), s * (1 + sq), s * (1 - sq * 0.8));
+    poseMochi(c, SP);
     g.visible = o.show !== false;
     return p;
   },
@@ -97,7 +109,7 @@ export function open(key, o) {
   const sig = key + "|" + (o.sky || "dusk") + "|" + (o.mat ?? "") + "|" + (o.floor ?? "");
   if (S && S.sig !== sig) { S.st.dispose(); S = null; }
   if (!S) S = build(sig, o);
-  S.frame++; S.t = o.t || 0;
+  S.game = key; S.frame++; S.t = o.t || 0;
   return handle;
 }
 export function dispose() { if (S) { S.st.dispose(); S = null; } }

@@ -1,11 +1,11 @@
-// 떡 축구 — 위에서 내려다보는 미니 축구. 몸으로 밀고, 차기 버튼으로 뻥 찬다.
+// 골목 축구 — 위에서 내려다보는 미니 축구. 몸으로 밀고, 차기 버튼으로 뻥 찬다.
 // 2분 동안 골을 더 많이 넣은 팀이 승리(5골을 먼저 넣어도 끝). 동점이면 골든골.
 // 공은 높이(z)를 가진다: 짧게 누르면 패스·슛, 꾹 누르면 힘을 모아 띄우고, 금색 칸에서 떼면 불꽃 슛.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=4";
-import { drawMochi, parseLook } from "../avatar.js?v=3";
-import { rr, label, jingle } from "./kit.js?v=3";
+import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=5";
+import { drawMochi, parseLook } from "../avatar.js?v=4";
+import { rr, label, jingle } from "./kit.js?v=4";
 
 const W = 960, H = 540, FX0 = 48, FX1 = 912, FY0 = 58, FY1 = 502, GY0 = 205, GY1 = 355, CX = W / 2, CY = (FY0 + FY1) / 2;
 const PR = 20, BR = 12, TIME = 120 * 60, WIN_GOALS = 5, OVERTIME = 45 * 60, HURRY = 30 * 60;
@@ -23,8 +23,8 @@ const FIELDS = [
   { name: "밤 구장", out: "#17203f", a: "#2c6a55", b: "#28604d", line: "rgba(255,255,255,.75)" },
 ];
 // 알림 글자(번호로 주고받는다)
-const NOTES = ["", "딱 맞춤 불꽃 슛!", "헤딩!", "발리슛!", "가로채기!", "골대 맞았다!", "아깝다, 너무 높아!", "", "번개 떡! 빨라져요", "불꽃 떡! 다음 슛은 불꽃", "통! 공 튀기기", "칩슛!", "선방!"];
-const ITEM_NAME = ["번개 떡", "불꽃 떡"];
+const NOTES = ["", "딱 맞춤 불꽃 슛!", "헤딩!", "발리슛!", "가로채기!", "골대 맞았다!", "아깝다, 너무 높아!", "", "번개 구슬! 빨라져요", "불꽃 구슬! 다음 슛은 불꽃", "통! 공 튀기기", "칩슛!", "선방!"];
+const ITEM_NAME = ["번개 구슬", "불꽃 구슬"];
 
 function say(s, code, who) { s.nc = code; s.nw = who; s.nt = s.tick; s.nn++; }
 
@@ -268,7 +268,7 @@ function step(s, masks) {
     b.sk = 0; b.vz = 7; b.vx = (CX - b.x) * 0.012 + (Math.random() - 0.5) * 3; b.vy = (CY - b.y) * 0.012 + (Math.random() - 0.5) * 3;
     s.dr++; say(s, 10, -1);
   }
-  // 떡 아이템: 가끔 가운데쯤에 떨어진다
+  // 구슬 아이템: 가끔 가운데쯤에 떨어진다
   if (s.it) {
     const it = s.it;
     if (--it.l <= 0) { s.it = null; s.iT = 900 + ((Math.random() * 600) | 0); }
@@ -411,7 +411,7 @@ function bot(s, i, mem, level) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./soccer3d.js?v=5");
+const stage = lazy3d("./soccer3d.js?v=6");
 const lerpV = (cur, old, a) => (old != null ? old + (cur - old) * a : cur);
 const POS = [[0, 0], [0, 0], [0, 0], [0, 0]];
 
@@ -626,7 +626,7 @@ export const meta = {
     ["힘 모으기", "차기를 꾹 누르면 머리 위 막대가 차요. 금색 칸에서 떼면 '딱 맞춤' 불꽃 슛(한 명을 뚫어요), 끝까지 모으면 높이 띄우는 칩슛"],
     ["헤딩·발리", "공이 머리 높이로 오면 저절로 헤딩! 그때 차기를 누르고 있으면 더 센 발리슛"],
     ["대시·가로채기", "방향을 누른 채 Q(2P는 마침표)로 돌진. 공 가진 상대에게 부딪히면 공을 뺏고 상대는 잠깐 데굴. 노란 점이 보이면 쓸 수 있어요"],
-    ["떡 아이템", "가끔 가운데에 떡이 떨어져요. 번개 떡은 잠깐 빨라지고, 불꽃 떡은 다음 슛이 불꽃 슛"],
+    ["구슬 아이템", "가끔 가운데에 구슬이 떨어져요. 번개 구슬은 잠깐 빨라지고, 불꽃 구슬은 다음 슛이 불꽃 슛"],
     ["한 키보드 2인", "1P: W·A·S·D + F, 대시 Q / 2P: 방향키 + Enter, 대시 마침표(.)"],
   ],
 };

@@ -153,6 +153,6 @@ export function label(ctx, str, x, y, size, fill = "#2a2440", stroke = "#fff", a
   ctx.fillStyle = fill; ctx.fillText(str, x, y);
 }
 
-export const BOT_NAMES = ["꿀떡봇", "쑥떡봇", "콩떡봇", "찰떡봇"];
+export const BOT_NAMES = ["방울이", "씽씽이", "깡총이", "꾸러기"];
 export const SEAT_TINT = ["#ff9db5", "#9bd88a", "#ffd66b", "#8ecbff"];
 export const SEAT_DARK = ["#e56b8c", "#5fae55", "#e3a820", "#4d9be0"];

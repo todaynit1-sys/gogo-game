@@ -1,9 +1,9 @@
-// 노을 옥상 라켓의 3D 무대 — 해질녘 옥상, 장난감 같은 코트와 떡 선수들.
+// 노을 옥상 라켓의 3D 무대 — 해질녘 옥상, 장난감 같은 코트와 꼬마 선수들.
 // rally.js 가 필요할 때만 불러온다. render(보기, {me, t, touch}) 가 그린 캔버스를 돌려준다.
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { parseLook, bodyColors } from "../avatar.js?v=3";
-import { makeMochi, kit } from "./stage3d.js?v=2";
+import { parseLook } from "../avatar.js?v=4";
+import { makeMochi, poseMochi, makeFan, fanTick, kit } from "./stage3d.js?v=3";
 
 const CW = 3, CL = 6.6, NET = 0.95;
 let R = null;      // { renderer, scene, cam, ... }
@@ -83,17 +83,13 @@ function build(touch) {
   plant(-9.4, -17.3, 1.5); plant(9.4, 17.3, 1.5); plant(-9.3, 17.2, 1.2); plant(3.2, -17.4, 1.1);
 
   // 벤치와 구경꾼
-  const wood = mat(0xa9744c), fans = [], fanG = new THREE.SphereGeometry(0.4, 16, 12), eyeG = new THREE.SphereGeometry(0.055, 8, 6), ink = new THREE.MeshBasicMaterial({ color: 0x2b2d4e });
-  const fanCols = [0xff9db5, 0x9bd88a, 0xffd66b, 0xa9c8ff, 0xc3a6ff, 0xffb37a, 0x8fe0d2, 0xf7f1e3];
+  const wood = mat(0xa9744c), fans = [];
   for (const sx of [-1, 1]) for (const z0 of [-4.6, 0.1, 4.6]) {
     scene.add(mesh(box(0.6, 0.12, 3), wood, sx * 7.6, 0.42, z0), mesh(box(0.1, 0.42, 0.1), wood, sx * 7.6, 0.21, z0 - 1.3), mesh(box(0.1, 0.42, 0.1), wood, sx * 7.6, 0.21, z0 + 1.3));
     for (let j = 0; j < 3; j++) {
       if (rng() < 0.2) continue;
-      const g = new THREE.Group(), b = mesh(fanG, mat(fanCols[(rng() * fanCols.length) | 0], 0.6), 0, 0, 0, true, false);
-      b.scale.set(1, 0.9, 1); g.add(b);
-      for (const e of [-1, 1]) { const eye = new THREE.Mesh(eyeG, ink); eye.position.set(-sx * 0.36, 0.08, e * 0.14); g.add(eye); }
-      g.position.set(sx * 7.6, 0.84, z0 - 1 + j); scene.add(g);
-      fans.push({ g, y: 0.84, ph: rng() * 6.28, sp: 2.4 + rng() * 1.6 });
+      const f = makeFan(rng, sx * 7.6 + sx * 0.05, 0.48, z0 - 1 + j, -sx * Math.PI / 2 + (rng() - 0.5) * 0.4);      // 코트 쪽을 보고 앉는다
+      scene.add(f.c.g); fans.push(f);
     }
   }
   // 물탱크, 옥탑, 실외기 (먼 쪽) / 파라솔 (가까운 쪽)
@@ -150,29 +146,9 @@ function build(touch) {
   return { renderer, scene, cam, sun, ball, ballBlob, mark, trail, hist: [], sparks, fans, blobG, blobM, chars: [null, null], keys: ["", ""], camX: 0, mem: { hc: -1, qc: -1 }, lastT: 0 };
 }
 
-// 떡 선수: 앞(+z)을 보는 모양으로 만들고 통째로 돌린다
-function makeChar(look) {
-  if (kit("mochi")) { const k = makeMochi(look, { cap: true, racket: true }); return { g: k.g, body: k.body, arm: k.arm, px: 0, pz: 0, run: 0 }; }      // 블렌더 모델
-  const c = bodyColors(look), g = new THREE.Group(), body = new THREE.Group();
-  const skin = mat(c.body, 0.55), dark = mat(c.dark, 0.7), ink = new THREE.MeshBasicMaterial({ color: 0x2b2d4e });
-  const b = mesh(new THREE.SphereGeometry(0.66, 24, 18), skin, 0, 0.64, 0, true, false); b.scale.set(1, 0.92, 1); body.add(b);
-  for (const e of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ink); eye.position.set(e * 0.21, 0.78, 0.59); body.add(eye);
-    const ck = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff8fa3, transparent: true, opacity: 0.75 })); ck.position.set(e * 0.36, 0.62, 0.5); ck.scale.set(1, 0.7, 0.4); body.add(ck);
-    body.add(mesh(new THREE.SphereGeometry(0.15, 10, 8), dark, e * 0.27, 0.1, 0.06, true, false));
-  }
-  const capTop = mesh(new THREE.SphereGeometry(0.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), dark, 0, 0.9, 0, true, false); capTop.scale.set(1, 0.6, 1); body.add(capTop);
-  body.add(mesh(new THREE.BoxGeometry(0.62, 0.05, 0.42), dark, 0, 0.93, 0.62, true, false));
-  // 라켓 (오른손 쪽)
-  const arm = new THREE.Group(); arm.position.set(-0.66, 0.66, 0.12);
-  const frame = mat(0xff5d73, 0.5);
-  arm.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 8), mat(0x39406e, 0.6), 0, 0.25, 0, true, false));
-  const head = mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 22), frame, 0, 0.8, 0, true, false); head.scale.set(1, 1.2, 1); arm.add(head);
-  const strings = new THREE.Mesh(new THREE.CircleGeometry(0.29, 18), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide })); strings.position.y = 0.8; strings.scale.set(1, 1.2, 1); arm.add(strings);
-  body.add(arm);
-  g.add(body);
-  return { g, body, arm, px: 0, pz: 0, run: 0 };
-}
+// 선수: 앞(+z)을 보는 사람(야구 모자 + 오른손 라켓)을 만들고 통째로 돌린다
+function makeChar(look) { const k = makeMochi(look, { cap: true, racket: true }); return { g: k.g, body: k.body, arm: k.arm, parts: k.parts, px: 0, pz: 0, run: 0 }; }
+const RP = { t: 0, seed: 0, run: 0, swing: 0, swingZ: 0, arms: 0, air: 0 };
 
 export function render(v, env) {
   if (!R) R = build(!!env.touch);
@@ -184,22 +160,25 @@ export function render(v, env) {
     if (R.keys[i] !== key) {
       if (R.chars[i]) { scene.remove(R.chars[i].g); scene.remove(R.chars[i].blob); }
       const c = makeChar(parseLook(v.seats[i].look, i));
-      c.blob = new THREE.Mesh(R.blobG, R.blobM()); c.blob.scale.set(0.62, 1, 0.5); c.blob.position.y = 0.04; c.blob.material.opacity = 0.28;
+      c.blob = new THREE.Mesh(R.blobG, R.blobM()); c.blob.scale.set(0.48, 1, 0.4); c.blob.position.y = 0.04; c.blob.material.opacity = 0.28;
       scene.add(c.g, c.blob); R.chars[i] = c; R.keys[i] = key;
     }
     const c = R.chars[i], p = v.p[i];
     const moved = Math.hypot(p.x - c.px, p.z - c.pz) > 0.004; c.px = p.x; c.pz = p.z;
     c.run += ((moved ? 1 : 0) - c.run) * Math.min(1, dt * 12);
-    const hop = Math.abs(Math.sin(t * 13 + i)) * 0.16 * c.run, win = v.over && v.over.w === i ? Math.abs(Math.sin(t * 7)) * 0.5 : 0;
+    const hop = Math.abs(Math.sin(t * 13 + i)) * 0.07 * c.run, win = v.over && v.over.w === i ? Math.abs(Math.sin(t * 7)) * 0.5 : 0;
     c.g.position.set(p.x, hop + win, p.z); c.g.rotation.y = i === 0 ? Math.PI : 0;
-    c.body.scale.set(1 + 0.05 * c.run * Math.sin(t * 26), 1 - 0.05 * c.run * Math.sin(t * 26), 1);
-    c.body.rotation.z = Math.sin(t * 13 + i) * 0.08 * c.run;
+    c.body.rotation.z = Math.sin(t * 13 + i) * 0.05 * c.run;
     c.blob.position.x = p.x; c.blob.position.z = p.z;
     // 휘두르기
     const k = p.sw ? Math.min(1, p.sw / 11) : 0, lob = p.sk === 1;
     const sw = p.sw ? (p.sw <= 11 ? 1 - Math.pow(1 - k, 3) : Math.max(0, 1 - (p.sw - 11) / 9)) : 0;
-    c.arm.rotation.set(-0.5 + sw * (lob ? 1.5 : 2.1), 0, -0.55 + sw * 0.35 - (lob ? sw * 0.5 : 0));
-    c.body.rotation.y = sw * 0.5;
+    // 오른팔(라켓)을 뒤에서 앞 위로 휘두른다. 이긴 사람은 만세
+    const won = !!(v.over && v.over.w === i);
+    RP.t = t; RP.seed = i; RP.run = c.run; RP.arms = won ? 1 : 0; RP.air = won ? Math.min(1, win * 2) : 0;
+    RP.swing = won ? null : 0.35 - sw * (lob ? 1.7 : 2.5); RP.swingZ = -0.3 - sw * 0.25;
+    poseMochi(c, RP);
+    c.body.rotation.y = sw * 0.5; c.body.rotation.x = 0.1 * c.run;
   }
 
   // 공과 그림자, 꼬리
@@ -222,7 +201,7 @@ export function render(v, env) {
 
   // 구경꾼: 평소엔 살랑, 점수가 나면 폴짝
   const cheer = v.ph === 2 || v.over ? 1 : 0;
-  for (const f of R.fans) f.g.position.y = f.y + Math.abs(Math.sin(t * (cheer ? 8 : f.sp) + f.ph)) * (cheer ? 0.4 : 0.05);
+  for (const f of R.fans) fanTick(f, t, cheer);
 
   // 카메라: 내 뒤에서 내려다본다
   const mine = v.p[me] || v.p[0];

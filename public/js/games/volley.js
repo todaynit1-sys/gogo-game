@@ -1,12 +1,12 @@
-// 통통 배구 — 말랑한 떡 친구들이 하는 2~4인 배구
+// 통통 배구 — 동네 친구들이 하는 2~4인 배구
 // 게임 계산은 "방장" 한 명의 브라우저가 맡고, 나머지는 결과를 받아 그린다.
 // 혼자 하기·한 키보드 2인은 서버 없이 돌아간다.
 
-import { drawMochi as paintMochi, parseLook } from "../avatar.js?v=3";
-import { sound, jingle, makeLoop, fit, keyboard, touchPad, rr, BOT_NAMES, SEAT_DARK, emit } from "./kit.js?v=3";
+import { drawMochi as paintMochi, parseLook } from "../avatar.js?v=4";
+import { sound, jingle, makeLoop, fit, keyboard, touchPad, rr, BOT_NAMES, SEAT_DARK, emit } from "./kit.js?v=4";
 
 import { lazy3d } from "./lazy3d.js?v=1";
-const stage = lazy3d("./volley3d.js?v=3");
+const stage = lazy3d("./volley3d.js?v=4");
 
 const W = 960, H = 540, GROUND = 470, NET_X = 480, NET_HW = 7, NET_TOP = GROUND - 165;
 const PR = 40, BR = 24, DT = 1 / 60;
