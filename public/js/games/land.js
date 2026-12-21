@@ -3,9 +3,9 @@
 // 판마다 바위 배치가 다르고, 아이템(방패·깃발·얼음)이 나온다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=5";
 
 const GW = 48, GH = 27, CELL = 20, N = GW * GH, W = 960, H = 540;
 const START = 120, TIME = 90 * 60, MOVE_EVERY = 7, RESPAWN = 16, ITEM_EVERY = 400;
@@ -244,7 +244,7 @@ function drawItem(ctx, it, t) {
   else { for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 8, y - Math.sin(a) * 8); ctx.lineTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8); ctx.stroke(); } }
 }
 
-const stage = lazy3d("./table3d.js?v=4");
+const stage = lazy3d("./table3d.js?v=5");
 function draw(ctx, v, env) {
   const th = THEMES[v.th | 0] || THEMES[0];
   const scr = ctx, m3 = stage.get();

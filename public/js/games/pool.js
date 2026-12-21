@@ -2,9 +2,9 @@
 // 넣으면 한 번 더, 흰 공이 빠지면 1점 깎이고 차례가 넘어간다. 공을 다 넣었을 때 점수가 가장 높으면 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=5";
 
 const W = 960, H = 540, TX0 = 150, TY0 = 104, TW = 660, TH = 330, BR = 11, FR = 0.986, START = 90, TURN = 25 * 60, MAXP = 130, VK = 14 / MAXP;
 const PK = [[TX0, TY0, 21], [TX0 + TW / 2, TY0 - 2, 19], [TX0 + TW, TY0, 21], [TX0, TY0 + TH, 21], [TX0 + TW / 2, TY0 + TH + 2, 19], [TX0 + TW, TY0 + TH, 21]];
@@ -217,7 +217,7 @@ function drawBall(ctx, n, x, y, look) {
   ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.beginPath(); ctx.arc(x - BR * 0.4, y - BR * 0.45, BR * 0.25, 0, 7); ctx.fill();
 }
 
-const stage = lazy3d("./table3d.js?v=4");
+const stage = lazy3d("./table3d.js?v=5");
 function draw(ctx, v, env) {
   const f = FELTS[v.th | 0] || FELTS[0];
   const scr = ctx, m3 = stage.get();

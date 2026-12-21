@@ -11,8 +11,8 @@
 //   bot(판, mem, level, dt)
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { sound, jingle, makeLoop, fit, keyboard, touchPad, rr, label, BOT_NAMES, emit } from "./kit.js?v=4";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
+import { sound, jingle, makeLoop, fit, keyboard, touchPad, rr, label, BOT_NAMES, emit } from "./kit.js?v=5";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
 
 const K_SOLO = { ArrowLeft: "L", KeyA: "L", ArrowRight: "R", KeyD: "R", ArrowDown: "D", KeyS: "D", ArrowUp: "rot", KeyW: "rot", KeyX: "rot", KeyZ: "rot2", Space: "drop", Enter: "drop", KeyC: "hold", ShiftLeft: "hold" };
 const K_P1 = { KeyA: "L", KeyD: "R", KeyS: "D", KeyW: "rot", KeyG: "rot2", KeyF: "drop", KeyQ: "hold" };
@@ -157,7 +157,7 @@ export function startVersus(G, opts) {
   }
 
   // ── 그리기 ──
-  const stage = lazy3d("./side3d.js?v=4");      // 판 뒤에 까는 3D 옥상 배경 (가로 화면에서만)
+  const stage = lazy3d("./side3d.js?v=5");      // 판 뒤에 까는 3D 옥상 배경 (가로 화면에서만)
   let bg3 = false;
   function layout() {
     const f = focus();

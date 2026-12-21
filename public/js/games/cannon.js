@@ -2,9 +2,9 @@
 // 포탄 다섯 가지, 판마다 다른 지형과 하늘. 마지막까지 버틴 사람이 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=5";
 
 const W = 960, H = 540, COLW = 4, NC = 240, GRAV = 0.12, WINDK = 0.012, START = 100, TURN = 20 * 60, FUEL = 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -283,7 +283,7 @@ function bot(s, i, mem, level) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./side3d.js?v=4");
+const stage = lazy3d("./side3d.js?v=5");
 function draw(ctx, v, env) {
   const th = THEMES[v.th] || THEMES[0];
   let g3 = null;

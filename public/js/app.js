@@ -1,8 +1,8 @@
 // 한판 오락실 — 로비, 방 대기실, 게임 실행
 import { SITE, GAMES } from "./config.js";
-import { unlockAudio, sound, events, BOT_NAMES } from "./games/kit.js?v=4";
-import { music } from "./music.js?v=3";
-import { BODY, FACES, HATS, PATTERNS, ACCS, SKINS, HAIR_COLORS, drawMochi, parseLook, lookStr, randomLook, personStyle } from "./avatar.js?v=4";
+import { unlockAudio, sound, events, BOT_NAMES } from "./games/kit.js?v=5";
+import { music } from "./music.js?v=4";
+import { BODY, FACES, HATS, PATTERNS, ACCS, SKINS, HAIR_COLORS, drawMochi, parseLook, lookStr, randomLook, cuteLook, personStyle } from "./avatar.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -15,7 +15,17 @@ let musicOn = store.get("hp_music") !== "0";
 const ui = sound(() => muted);      // 화면 단추 소리
 // 게임마다 어울리는 배경음악
 const THEME = { baseball: "sport", volley: "sport", soccer: "sport", dodge: "sport", bomb: "tense", land: "tense", blocks: "puzzle", chain: "puzzle", cannon: "chill", sling: "chill", pool: "chill", alkkagi: "chill", bowling: "chill", rally: "sport", yut: "yut", kart: "sport" };
-let look = store.get("hp_look") ? parseLook(store.get("hp_look")) : randomLook();
+// 모습 저장 버전: 2 = 사람 캐릭터(2026-12). 그 전에 저장된 모습은 번호 뜻이 바뀌어 엉뚱한 조합(검은 헬멧 머리 + 안경 등)이 되므로
+// 한 번만 귀여운 조합으로 바꿔 준다(옷 색·직접 고른 색은 그대로 둔다). 별명 등 다른 저장값은 건드리지 않는다.
+const LOOK_VER = "2";
+let look = (() => {
+  const saved = store.get("hp_look");
+  if (saved && store.get("hp_lookv") === LOOK_VER) return parseLook(saved);
+  const fresh = cuteLook();
+  if (saved) { const old = parseLook(saved); fresh.c = old.c; fresh.hex = old.hex; }
+  return fresh;
+})();
+store.set("hp_look", lookStr(look)); store.set("hp_lookv", LOOK_VER);
 let current = GAMES[0];   // 고른 게임
 let ws = null, room = null, game = null, pingTimer = null, leaving = false;
 let offline = null;       // 혼자/로컬 다시 하기용 설정
@@ -23,7 +33,7 @@ let soloMode = 0;         // 혼자·한 키보드에서 고른 경기 방식(�
 let gameId = null, sawLobby = false, overPending = false;
 
 // 게임 모듈은 고를 때 불러온다
-const VER = "?v=49";
+const VER = "?v=50";
 const mods = {};
 const loadMod = (id) => (mods[id] = mods[id] || import("./games/" + id + ".js" + VER));
 

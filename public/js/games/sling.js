@@ -2,9 +2,9 @@
 // 세 판 동안 점수를 가장 많이 낸 사람이 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=5";
 
 const W = 960, H = 540, GY = 470, SX = 150, SY = 372, CS = 34, NCc = 10, NR = 9, X0 = 560, BRD = 14;
 const GRAV = 0.16, START = 100, TURN = 25 * 60, ROUNDS = 3, SHOTS = 3, MAXPULL = 110, VK = 13.5 / MAXPULL;
@@ -240,7 +240,7 @@ function drawCell(ctx, ch, x, y, t) {
   }
 }
 
-const stage = lazy3d("./side3d.js?v=4");
+const stage = lazy3d("./side3d.js?v=5");
 const CELL3 = { w: "#e0ab68", s: "#a3a8c8", d: "#8d92b4", g: "#aee1ff" }, GOBLIN = { ...parseLook("", 0), hex: "9b78e6" };
 function draw(ctx, v, env) {
   const sk = SKIES[v.th | 0] || SKIES[0];

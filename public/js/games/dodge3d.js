@@ -1,6 +1,6 @@
 // 골목 피구의 3D 무대
-import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, blob } from "./stage3d.js?v=3";
-import { parseLook } from "../avatar.js?v=4";
+import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, blob } from "./stage3d.js?v=4";
+import { parseLook } from "../avatar.js?v=5";
 
 const K = 1 / 44, X = (x) => (x - 480) * K, Z = (y) => (y - 287) * K;
 const FX0 = 60, FX1 = 900, FY0 = 74, FY1 = 500, MID = 480, TEAM = [0xff5d73, 0x4d9be0];
@@ -34,7 +34,7 @@ export function render(v, env, court) {
   const { st } = S, t = env.t, at = (cur, old) => (old != null ? old + (cur - old) * env.alpha : cur), tags = [];
   v.p.forEach((p, i) => {
     const key = v.seats[i].look + "|" + p.team;
-    if (S.keys[i] !== key) { if (S.chars[i]) removeMochi(st.scene, S.chars[i]); S.chars[i] = makeMochi(parseLook(v.seats[i].look, i), { r: 0.56, ring: TEAM[p.team] }); addMochi(st.scene, S.chars[i]); S.keys[i] = key; }
+    if (S.keys[i] !== key) { if (S.chars[i]) removeMochi(st.scene, S.chars[i]); S.chars[i] = makeMochi(parseLook(v.seats[i].look, i), { r: 0.64, ringR: 0.56, ring: TEAM[p.team] }); addMochi(st.scene, S.chars[i]); S.keys[i] = key; }
     const c = S.chars[i], q = env.prev && env.prev.p[i], x = X(at(p.x, q && q.x)), z = Z(at(p.y, q && q.y));
     const show = !!p.al && !(p.iv > 0 && v.tick % 8 < 4);
     c.g.visible = show; c.shadow.visible = !!p.al; c.ring.visible = !!p.al;

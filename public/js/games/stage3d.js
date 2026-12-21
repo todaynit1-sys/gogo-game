@@ -2,15 +2,15 @@
 // 각 게임의 *3d.js 가 불러 쓴다. (게임 규칙 파일은 이 파일을 직접 불러오지 않는다)
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { bodyColors, personStyle } from "../avatar.js?v=4";
+import { bodyColors, personStyle } from "../avatar.js?v=5";
 export { THREE };
 
 // 블렌더로 만든 모델 묶음 (tools/blender/make_kit.py → public/models/kit.glb). 못 불러오면 예전처럼 코드로 만든 모양을 쓴다.
 let KIT = null;
-const FACE_MATS = new Set(["ink", "white", "blush", "shade", "tape", "sock", "gold", "pink"]);
+const FACE_MATS = new Set(["ink", "white", "blush", "shade", "tape", "sock", "gold", "pink", "eye", "iris", "hairshine"]);
 try {
   const { GLTFLoader } = await import("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js");
-  const gltf = await new GLTFLoader().loadAsync("/models/kit.glb?v=2");
+  const gltf = await new GLTFLoader().loadAsync("/models/kit.glb?v=3");
   KIT = {};
   for (const o of gltf.scene.children) KIT[o.name] = o;
   // 얼굴의 눈·볼 같은 작은 부품은 그림자를 만들지 않는다(그리는 횟수 절약)
@@ -19,17 +19,25 @@ try {
 // 모델 하나 꺼내기(같은 모양·재질을 나눠 쓰는 복사본). 없으면 null
 export function kit(name) { return KIT && KIT[name] ? KIT[name].clone(true) : null; }
 const tintCache = new Map();      // 재질 이름|색 → 재질 (색마다 하나만)
-// 사람 모델 색 바꾸기: 재질 "body"(윗옷)·"dark"(바지)·"skin"·"hair" 를 색별로 하나씩 만들어 갈아 끼운다
+// 사람 모델 색 바꾸기: 재질 "body"(윗옷)·"dark"(바지)·"skin"·"hair"·"hairshine" 를 색별로 하나씩 만들어 갈아 끼운다
+// 노을·밤 조명에서도 얼굴·옷이 어둡게 가라앉지 않게 제 색으로 살짝 빛나게 한다(블렌더 미리보기와 같은 값)
+const EMIT = { skin: 0.22, body: 0.1, dark: 0.06, hair: 0.06 };
 function recolor(o, cols) {
   o.traverse((m) => {
     if (!m.isMesh || !m.material) return;
-    const col = cols[m.material.name];
+    const nm = m.material.name, col = cols[nm];
     if (col == null) return;
-    const key = m.material.name + "|" + col;
-    if (!tintCache.has(key)) { const c = m.material.clone(); c.color.set(col); tintCache.set(key, c); }
+    const key = nm + "|" + col;
+    if (!tintCache.has(key)) { const c = m.material.clone(); c.color.set(col); if (EMIT[nm] && c.emissive) c.emissive.set(col).multiplyScalar(EMIT[nm]); tintCache.set(key, c); }
     m.material = tintCache.get(key);
   });
   return o;
+}
+
+// 색을 흰색 쪽으로 k 만큼 (머리 윤기 색)
+function lighten(hex, k) {
+  const n = parseInt(String(hex).replace("#", ""), 16) || 0, f = (v) => Math.round(v + (255 - v) * k);
+  return (f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255);
 }
 
 export const LW = 960, LH = 540;      // 2D 화면 크기(점수판·이름표를 얹을 좌표)
@@ -188,7 +196,7 @@ export function createStage({ touch = false, roofW = 26, roofD = 22, sky = "dusk
 // ── 사람 캐릭터 (2등신 꼬마) ──
 // 블렌더 부위(p_head·p_torso·p_armL/R·p_legL/R + hair_* + 모자·소품)를 관절 자리에 모아 조립한다.
 // 피부·머리 색·머리 모양은 avatar.js 의 personStyle(look) 그대로 → 2D 초상화와 같은 사람.
-const HAIR_KIT = ["hair_short", "hair_spiky", "hair_bob", "hair_twin", "hair_pony", "hair_curly", "hair_short", "hair_short", "hair_topbun"];
+const HAIR_KIT = ["hair_short", "hair_spiky", "hair_bob", "hair_twin", "hair_pony", "hair_curly", "hair_under", "hair_under", "hair_topbun"];      // 6·7 은 모자 밑 머리
 const ACC_KIT = [null, "acc_glasses", "acc_sun", "hat_phones", "acc_band", "hat_cat", "hat_flower", "hat_ribbon", "hat_crown"];
 const TOP_ACC = new Set(["hat_cat", "hat_crown"]);      // 모자와 겹치는 머리 위 소품
 const GOBLIN = { skin: "#a990e8", hair: "#3a2a5e" };
@@ -242,15 +250,16 @@ function fbRacket() {
 export function makeMochi(look, opts = {}) {
   const r = opts.r || 0.66, k = r / 0.66, c = bodyColors(look || {}), g = new THREE.Group(), body = new THREE.Group();
   body.scale.setScalar(k);
-  const pl = personLook(look, opts), cols = { body: c.body, dark: c.dark, skin: pl.skin, hair: pl.hair };
+  const pl = personLook(look, opts), cols = { body: c.body, dark: c.dark, skin: pl.skin, hair: pl.hair, hairshine: lighten(pl.hair, 0.42) };
   const parts = KIT && KIT.p_torso ? kitPerson(body, pl, cols) : fbPerson(body, cols);
   let arm = null;
-  if (opts.racket) { arm = parts.armR; const rk = kit("racket") || fbRacket(); rk.position.set(0, -0.26, 0.02); rk.rotation.x = Math.PI * 0.75; rk.scale.setScalar(0.7); arm.add(rk); }
+  if (opts.racket) { arm = parts.armR; const rk = kit("racket") || fbRacket(); rk.position.set(0, -0.17, 0.02); rk.rotation.x = Math.PI * 0.75; rk.scale.setScalar(0.7); arm.add(rk); }
   g.add(body);
   const shadow = blob(r * 0.72, 0.28);
   let ring = null;
-  if (opts.ring != null) { ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.95, r * 1.17, 28).rotateX(-Math.PI / 2), basic(opts.ring, { transparent: true, opacity: 0.95, depthWrite: false })); ring.position.y = 0.05; }
-  const ch = { g, body, arm, shadow, ring, parts, px: 0, pz: 0, run: 0, yaw: 0 };
+  const rr = opts.ringR || r;      // 고리 크기(게임 판정 크기 그대로). 캐릭터만 크게 보이게 할 때 따로 준다
+  if (opts.ring != null) { ring = new THREE.Mesh(new THREE.RingGeometry(rr * 0.95, rr * 1.17, 28).rotateX(-Math.PI / 2), basic(opts.ring, { transparent: true, opacity: 0.95, depthWrite: false })); ring.position.y = 0.05; }
+  const ch = { g, body, arm, shadow, ring, parts, k, px: 0, pz: 0, run: 0, yaw: 0 };
   poseMochi(ch);
   return ch;
 }
@@ -270,7 +279,8 @@ export function poseMochi(c, o = P0) {
   const air = o.air || 0, sit = o.sit || 0, arms = o.arms || 0;
   if (sit) { lL = lR = -1.45; aL = aR = -0.5; zL = 0.15; zR = -0.15; }
   if (air) { lL += (-0.6 - lL) * air; lR += (0.4 - lR) * air; aL += (-0.4 - aL) * air; aR += (-0.4 - aR) * air; zL += (1.8 - zL) * air; zR += (-1.8 - zR) * air; }
-  if (arms === 1) { const w = Math.sin(t * 10 + seed) * 0.35; aL = aR = -0.3; zL = 2.3 + w; zR = -2.3 + w; }
+  let tilt = Math.sin(t * 13 + seed) * 0.06 * run;      // 뛸 때 고개가 좌우로 살랑
+  if (arms === 1) { const w = Math.sin(t * 10 + seed) * 0.5; aL = aR = -0.3; zL = 2.4 + w; zR = -2.4 + w; tilt = Math.sin(t * 5 + seed) * 0.16; }      // 만세: 팔을 크게 흔들고 고개도 갸웃갸웃
   else if (arms === 2) { aL = aR = -1.35; zL = 0.18; zR = -0.18; }
   else if (arms === 3) { aL = aR = -2.9; zL = 0.75; zR = -0.75; }
   else if (arms === 4) { const w = Math.sin(t * 22 + seed); aL = -1 + w * 0.8; aR = -1 - w * 0.8; zL = 1.6 + w * 0.4; zR = -1.6 + w * 0.4; lL = w * 0.9; lR = -w * 0.9; }
@@ -278,7 +288,9 @@ export function poseMochi(c, o = P0) {
   if (o.swing != null) { aR = o.swing; zR = o.swingZ != null ? o.swingZ : -0.35; }
   P.legL.rotation.x = lL; P.legR.rotation.x = lR;
   P.armL.rotation.set(aL, 0, zL); P.armR.rotation.set(aR, 0, zR);
-  P.head.rotation.x = (o.nod || 0) + br * 0.03; P.head.position.y = P.hy + br * 0.006;
+  // 고개는 살짝 들어(-0.06) 위에서 내려다보는 카메라에도 얼굴이 보이게, 뛸 때는 통통 끄덕
+  P.head.rotation.set((o.nod || 0) + br * 0.03 - 0.06, 0, tilt);
+  P.head.position.y = P.hy + br * 0.006 + Math.abs(Math.sin(t * 13 + seed)) * 0.022 * run;
 }
 // 자리 옮기고 걷고 뛰는 움직임. face: 바라볼 각도(라디안, 없으면 움직이는 방향), lift: 띄울 높이
 const MP = { t: 0, seed: 0, run: 0 };
@@ -288,8 +300,9 @@ export function moveMochi(c, x, z, t, dt, { face = null, lift = 0, seed = 0 } = 
   c.px = x; c.pz = z;
   c.run += ((moved ? 1 : 0) - c.run) * Math.min(1, dt * 12);
   if (face != null) { let d = face - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.yaw += d * Math.min(1, dt * 14); }
-  const hop = Math.abs(Math.sin(t * 13 + seed)) * 0.07 * c.run;
+  const ph = Math.abs(Math.sin(t * 13 + seed)), hop = ph * 0.1 * c.run;
   c.g.position.set(x, hop + lift, z); c.g.rotation.y = c.yaw;
+  if (c.k) { const q = (1 - ph) * c.run * (lift ? 0 : 1); c.body.scale.set(c.k * (1 + 0.05 * q), c.k * (1 - 0.07 * q), c.k * (1 + 0.05 * q)); }      // 발이 닿을 때 말랑하게 눌림
   c.body.rotation.z = Math.sin(t * 13 + seed) * 0.05 * c.run;
   c.body.rotation.x = 0.12 * c.run;      // 달릴 때 살짝 앞으로
   MP.t = t; MP.seed = seed; MP.run = c.run; poseMochi(c, MP);
@@ -301,9 +314,9 @@ export function moveMochi(c, x, z, t, dt, { face = null, lift = 0, seed = 0 } = 
 // 구경꾼: 벤치에 앉은 사람. 응원하면 만세 + 폴짝
 const FAN_COLS = ["ff9db5", "9bd88a", "ffd66b", "8ecbff", "c3a6ff", "ffb067", "8fe0d2", "fff8ee", "c08a62"];
 export function makeFan(rng, x, seatY, z, yaw = 0, k = 0.74) {
-  const look = { c: 0, f: (rng() * 6) | 0, h: [0, 1, 2, 3, 4, 5, 6, 7, 8][(rng() * 9) | 0], m: 0, a: rng() < 0.3 ? 1 + ((rng() * 8) | 0) : 0, hex: FAN_COLS[(rng() * FAN_COLS.length) | 0], sk: 1 + ((rng() * 5) | 0), hc: 1 + ((rng() * (rng() < 0.8 ? 4 : 7)) | 0) };
+  const look = { c: 0, f: (rng() * 6) | 0, h: [0, 1, 2, 3, 4, 5, 6, 7, 8][(rng() * 9) | 0], m: 0, a: rng() < 0.25 ? [1, 3, 5, 6, 7][(rng() * 5) | 0] : 0,      /* 소품은 가끔, 귀여운 것만 */ hex: FAN_COLS[(rng() * FAN_COLS.length) | 0], sk: 1 + ((rng() * 5) | 0), hc: 1 + ((rng() * (rng() < 0.8 ? 4 : 7)) | 0) };
   const c = makeMochi(look, { r: 0.66 * k });
-  const y = seatY - 0.3 * k;
+  const y = seatY - 0.13 * k;      // 엉덩이(바지 아래) 높이 0.13
   c.g.position.set(x, y, z); c.g.rotation.y = yaw;
   return { c, y, ph: rng() * 6.28, sp: 2.4 + rng() * 1.6, cheerK: 0 };
 }

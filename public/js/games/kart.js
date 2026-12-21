@@ -3,9 +3,9 @@
 // 방장 브라우저가 계산하고, 나머지는 줄인 상태(pack)를 받아 각자 내 카트 뒤에서 본다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, A, B, D } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle } from "./kit.js?v=4";
+import { startHostGame, L, R, A, B, D } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle } from "./kit.js?v=5";
 
 const W = 960, H = 540, DT = 1 / 60, START = 200, LAPS = 3;
 export const HW = 5, WALL = 8.6, KR = 0.95, SP = 1.5;              // 길 반폭, 벽까지 거리, 카트 반지름, 길 점 간격
@@ -346,7 +346,7 @@ function adopt(v) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./kart3d.js?v=2");
+const stage = lazy3d("./kart3d.js?v=3");
 const POSE = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, a: 0 })), OPOSE = [];
 function poses(v, env) {
   const q = env.prev && env.prev.k && env.prev.k.length === v.k.length && env.prev.tr === v.tr ? env.prev.k : null, al = env.alpha == null ? 1 : env.alpha;

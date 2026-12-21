@@ -53,7 +53,7 @@ export function parseLook(s, fallback = 0) {
   if (n.length < 3 || n.some(Number.isNaN)) {
     // 봇·빈 모습: 자리마다 다른 친구처럼 보이게 머리 모양·표정을 섞는다 (색은 자동)
     const fb = mod(fallback | 0, 64);
-    return { c: fb % BODY.length, f: [0, 1, 3, 4][fb % 4], h: [0, 3, 1, 4][fb % 4], m: 0, a: 0, hex: null, sk: 0, hc: 0 };
+    return { c: fb % BODY.length, f: [1, 4, 0, 1][fb % 4], h: [3, 0, 8, 2][fb % 4], m: [0, 5, 3, 0][fb % 4], a: 0, hex: null, sk: 0, hc: 0 };
   }
   return {
     c: n[0] % BODY.length,
@@ -64,10 +64,32 @@ export function parseLook(s, fallback = 0) {
 }
 export const lookStr = (l) => `${l.c}.${(l.f || 0) + 10 * (l.sk || 0)}.${(l.h || 0) + 10 * (l.hc || 0)}.${l.m || 0}.${l.a || 0}` + (l.hex ? "." + l.hex : "");
 const pick = (arr) => (Math.random() * arr.length) | 0;
-export const randomLook = () => ({
-  c: pick(BODY), f: pick(FACES), h: pick(HATS), m: Math.random() < 0.45 ? 0 : pick(PATTERNS), a: Math.random() < 0.55 ? 0 : pick(ACCS), hex: null,
-  sk: 1 + pick(SKINS), hc: 1 + (Math.random() < 0.75 ? (Math.random() * 4) | 0 : pick(HAIR_COLORS)),     // 머리 색은 자연스러운 색이 더 자주
-});
+const one = (arr) => arr[pick(arr)];
+// 특히 귀여운 조합 (사람 캐릭터로 바뀐 뒤 예전 모습을 바꿔 줄 때, '아무거나 골라줘'에서도 자주 나온다)
+//   c 옷 색 · f 표정 · h 머리 모양 · m 무늬 · a 소품 · sk 피부(1~) · hc 머리 색(1~)
+export const CUTE_LOOKS = [
+  { c: 0, f: 1, h: 3, m: 3, a: 7, sk: 1, hc: 2 },      // 분홍 옷 양갈래 + 리본
+  { c: 3, f: 0, h: 0, m: 5, a: 0, sk: 2, hc: 1 },      // 하늘 번호 티 짧은 머리
+  { c: 2, f: 1, h: 2, m: 0, a: 6, sk: 2, hc: 3 },      // 노랑 단발 + 꽃 핀
+  { c: 1, f: 4, h: 7, m: 2, a: 0, sk: 3, hc: 2 },      // 연두 줄무늬 털모자
+  { c: 4, f: 1, h: 8, m: 4, a: 0, sk: 1, hc: 4 },      // 보라 별 똥머리
+  { c: 7, f: 0, h: 6, m: 0, a: 0, sk: 4, hc: 1 },      // 주황 야구 모자
+  { c: 3, f: 1, h: 5, m: 1, a: 0, sk: 5, hc: 1 },      // 하늘 물방울 뽀글 머리
+  { c: 0, f: 0, h: 4, m: 6, a: 0, sk: 2, hc: 5 },      // 분홍 멜빵 꽁지머리
+  { c: 1, f: 1, h: 1, m: 5, a: 3, sk: 3, hc: 1 },      // 연두 번호 티 삐죽 머리 + 헤드폰
+  { c: 2, f: 4, h: 3, m: 0, a: 5, sk: 1, hc: 3 },      // 노랑 양갈래 + 고양이 귀
+];
+export const cuteLook = () => ({ ...one(CUTE_LOOKS), hex: null });
+// 아무거나: 귀여운 조합이 자주, 아니면 표정은 웃는 얼굴 위주·소품은 가끔(귀여운 것만)·머리 색은 자연스러운 색 위주
+export const randomLook = () => {
+  if (Math.random() < 0.4) { const l = cuteLook(); if (Math.random() < 0.5) l.c = pick(BODY); return l; }
+  const h = pick(HATS), hat = h === 6 || h === 7;
+  return {
+    c: pick(BODY), f: one([0, 1, 1, 4, 0, 1, 3]), h, m: Math.random() < 0.5 ? 0 : one([1, 2, 3, 4, 5, 6]),
+    a: Math.random() < 0.75 ? 0 : one(hat ? [1, 3] : [1, 3, 5, 6, 7, 8]), hex: null,
+    sk: 1 + pick(SKINS), hc: 1 + (Math.random() < 0.8 ? (Math.random() * 4) | 0 : pick(HAIR_COLORS)),
+  };
+};
 
 function shade(hex, k) {
   const n = parseInt(hex, 16);
@@ -245,10 +267,10 @@ export function drawMochi(ctx, x, y, R, look, o = {}) {
   const ey = HY + 3.5 + fy, my = HY + 14 + fy, px = lx * 1.1, py = ly * 1.1;
   if (!tiny) { ctx.fillStyle = "rgba(255,110,130,.38)"; for (const s of [-1, 1]) { oval(ctx, s * 15 + fx, ey + 7, 4.2, 2.6); ctx.fill(); } }
   const eyeDot = (ex, big) => {
-    ctx.fillStyle = INK; oval(ctx, ex + px, ey + py, big ? 4.3 : 3.4, big ? 5.4 : 4.4); ctx.fill();
+    ctx.fillStyle = INK; oval(ctx, ex + px, ey + py, big ? 4.3 : 3.9, big ? 5.4 : 4.9); ctx.fill();
     if (!tiny) {
-      ctx.fillStyle = "#fff"; circle(ctx, ex + px - 1.2, ey + py - 1.8, big ? 1.8 : 1.35); ctx.fill();
-      if (big) { circle(ctx, ex + px + 1.4, ey + py + 1.8, 0.9); ctx.fill(); }
+      ctx.fillStyle = "#fff"; circle(ctx, ex + px - 1.2, ey + py - 1.8, big ? 1.8 : 1.6); ctx.fill();
+      circle(ctx, ex + px + 1.4, ey + py + 1.8, big ? 0.9 : 0.8); ctx.fill();
     }
   };
   const closedEye = (ex, happy) => {

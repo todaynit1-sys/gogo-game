@@ -2,9 +2,9 @@
 // 내 말끼리 만나면 업혀서 같이 간다. 말을 모두 먼저 내보내는 사람이 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=5";
 
 const W = 960, H = 540, BX = 70, BY = 60, S = 420, START = 80, THROW_T = 15 * 60, PICK_T = 20 * 60, HOMEN = 99;
 const NAME = { "-1": "빽도", 1: "도", 2: "개", 3: "걸", 4: "윷", 5: "모" };
@@ -263,7 +263,7 @@ function drawStick(ctx, x, y, ang, isFlat, marked) {
   ctx.restore();
 }
 
-const stage = lazy3d("./table3d.js?v=4");
+const stage = lazy3d("./table3d.js?v=5");
 let g3cur = null;
 function draw(ctx, v, env) {
   const scr = ctx, m3 = stage.get();

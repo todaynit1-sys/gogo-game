@@ -2,9 +2,9 @@
 // 차례제라서 온라인에서도 끊김 없이 할 수 있다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=5";
-import { drawMochi, parseLook, bodyColors } from "../avatar.js?v=4";
-import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=6";
+import { drawMochi, parseLook, bodyColors } from "../avatar.js?v=5";
+import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=5";
 
 const W = 960, H = 540, START = 90, TURN = 20 * 60;
 const LX0 = 110, LX1 = 880, LY0 = 262, LY1 = 438, CY = (LY0 + LY1) / 2, GUT = 16;      // 레인과 도랑
@@ -194,7 +194,7 @@ function bot(s, i, mem, level) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./table3d.js?v=4");
+const stage = lazy3d("./table3d.js?v=5");
 function draw(ctx, v, env) {
   const th = LANES[v.th | 0] || LANES[0];
   const scr = ctx, m3 = stage.get();

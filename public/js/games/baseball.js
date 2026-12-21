@@ -3,9 +3,9 @@
 // 타자: 방망이 위치를 맞추고 공이 들어오는 순간 휘두른다. 맞은 결과(안타·홈런·아웃)와 주자 진루는 저절로 계산된다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle, SEAT_DARK, SEAT_TINT } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle, SEAT_DARK, SEAT_TINT } from "./kit.js?v=5";
 
 const W = 960, H = 540, START = 100, AIM_T = 9 * 60;
 const PX = 310, ZX0 = 262, ZX1 = 358, ZY0 = 300, ZY1 = 420, REL = [310, 176];
@@ -253,7 +253,7 @@ function drawBall(ctx, x, y, r) {
   if (r > 5) { ctx.strokeStyle = "#e8453c"; ctx.lineWidth = Math.max(1, r * 0.14); ctx.beginPath(); ctx.arc(x - r * 0.9, y, r * 0.75, -0.9, 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(x + r * 0.9, y, r * 0.75, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke(); }
 }
 
-const stage = lazy3d("./baseball3d.js?v=5");
+const stage = lazy3d("./baseball3d.js?v=6");
 function drawPitchView(ctx, v, env) {
   const st = STADIUMS[v.th | 0] || STADIUMS[0], bi = v.top ? 0 : 1, pi = 1 - bi;
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 620, H); ctx.clip();

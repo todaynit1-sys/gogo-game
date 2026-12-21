@@ -1,9 +1,9 @@
 // 폭탄 미로 — 미로에서 폭탄을 놓아 상자를 부수고, 끝까지 살아남으면 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D, A } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=5";
 
 const GW = 15, GH = 11, CELL = 44, OX = 150, OY = 50, W = 960, H = 540;
 const SPAWN = [[1, 1], [13, 9], [13, 1], [1, 9]];
@@ -284,7 +284,7 @@ function drawItem(ctx, ch, x, y) {
   else { ctx.fillStyle = "#ffc93c"; ctx.strokeStyle = "#d99a12"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 3, y - 11); ctx.lineTo(x - 7, y + 2); ctx.lineTo(x - 1, y + 2); ctx.lineTo(x - 3, y + 11); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x + 1, y - 2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
 }
 
-const stage = lazy3d("./bomb3d.js?v=3");
+const stage = lazy3d("./bomb3d.js?v=4");
 function draw(ctx, v, env) {
   const th = THEMES[v.th | 0] || THEMES[0];
   ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);

@@ -1,9 +1,9 @@
 // 노을 옥상 라켓 — 해질녘 옥상 코트에서 하는 1대1 라켓 경기 (3D).
 // 규칙·계산은 이 파일, 3D 무대는 rally3d.js 가 맡는다. 방장 브라우저가 계산하고 상대는 결과를 받아 그린다.
 
-import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle } from "./kit.js?v=5";
 
 export const CW = 3, CL = 6.6, NET = 0.95;                       // 코트 반폭, 반길이, 네트 높이 (x 가로, y 높이, z 길이)
 const W = 960, H = 540, DT = 1 / 60, GR = 11, BR = 0.13, SPEED = 4.7, REACH = 1.8, REACH_Y = 2.4, START = 70;
@@ -186,7 +186,7 @@ let stage = null, stageOn = false, stageErr = false;
 function loadStage() {
   if (stage || stageOn || stageErr || typeof document === "undefined") return;
   stageOn = true;
-  import("./rally3d.js?v=5").then((m) => { stage = m; }).catch(() => { stageErr = true; });
+  import("./rally3d.js?v=6").then((m) => { stage = m; }).catch(() => { stageErr = true; });
 }
 const mix = (a, b, t) => a + (b - a) * t;
 function landing(v) {      // 공이 떨어질 자리 (네트에 걸릴 공이면 없음)

@@ -1,6 +1,6 @@
 // 폭탄 미로의 3D 무대
-import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=3";
-import { parseLook } from "../avatar.js?v=4";
+import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=4";
+import { parseLook } from "../avatar.js?v=5";
 
 const GW = 15, GH = 11, N = GW * GH, X = (x) => x - 7, Z = (y) => y - 5;
 let S = null;
@@ -60,7 +60,7 @@ export function render(v, env, th, drawItem) {
     const key = v.seats[i].look;
     if (S.keys[i] !== key) {
       if (S.chars[i]) { removeMochi(st.scene, S.chars[i]); st.scene.remove(S.shields[i]); }
-      S.chars[i] = makeMochi(parseLook(v.seats[i].look, i), { r: 0.4 }); addMochi(st.scene, S.chars[i]); S.keys[i] = key;
+      S.chars[i] = makeMochi(parseLook(v.seats[i].look, i), { r: 0.46 }); addMochi(st.scene, S.chars[i]); S.keys[i] = key;
       S.shields[i] = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 12), basic(0x6ec6ff, { transparent: true, opacity: 0.35, depthWrite: false })); st.scene.add(S.shields[i]);
     }
     const c = S.chars[i], q = env.prev && env.prev.p[i] ? env.prev.p[i] : p, x = X(q.x + (p.x - q.x) * env.alpha), z = Z(q.y + (p.y - q.y) * env.alpha);

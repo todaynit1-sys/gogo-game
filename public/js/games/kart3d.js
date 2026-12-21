@@ -2,8 +2,8 @@
 // kart.js 가 필요할 때만 불러온다. render(보기, env, 트랙, 카트 자세, 물건 자세, 따라갈 카트) → { cv, tags }
 // 반복되는 것(벽·관중·고깔·덤불·상자·웅덩이)은 모양·재질을 하나만 만들어 나눠 쓰고, 많은 것은 InstancedMesh 로 한 번에 그린다.
 
-import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, canvasTex, kit, LW, LH } from "./stage3d.js?v=3";
-import { parseLook } from "../avatar.js?v=4";
+import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, canvasTex, kit, LW, LH } from "./stage3d.js?v=4";
+import { parseLook } from "../avatar.js?v=5";
 
 const KART_COL = [0xff5d73, 0x4d9be0, 0xffa91e, 0x2fae74];      // kart.js 의 KART_COL 과 같게
 const START = 200;                                                 // kart.js 의 START 와 같게
@@ -245,7 +245,7 @@ function setDriver(c, look) {
   DRV.t = 0; poseMochi(d, DRV);
   // makeMochi 가 만든 바닥 그림자·고리는 쓰지 않으므로 바로 치운다
   try { d.shadow.geometry.dispose(); d.shadow.material.dispose(); if (d.ring) { d.ring.geometry.dispose(); d.ring.material.dispose(); } } catch {}
-  d.g.position.set(0, 0.6, -0.3);
+  d.g.position.set(0, 0.66, -0.3);
   c.tilt.add(d.g); c.driver = d;
 }
 

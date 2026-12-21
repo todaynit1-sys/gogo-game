@@ -3,9 +3,9 @@
 // 공은 높이(z)를 가진다: 짧게 누르면 패스·슛, 꾹 누르면 힘을 모아 띄우고, 금색 칸에서 떼면 불꽃 슛.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=4";
-import { rr, label, jingle } from "./kit.js?v=4";
+import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=6";
+import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { rr, label, jingle } from "./kit.js?v=5";
 
 const W = 960, H = 540, FX0 = 48, FX1 = 912, FY0 = 58, FY1 = 502, GY0 = 205, GY1 = 355, CX = W / 2, CY = (FY0 + FY1) / 2;
 const PR = 20, BR = 12, TIME = 120 * 60, WIN_GOALS = 5, OVERTIME = 45 * 60, HURRY = 30 * 60;
@@ -411,7 +411,7 @@ function bot(s, i, mem, level) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./soccer3d.js?v=6");
+const stage = lazy3d("./soccer3d.js?v=7");
 const lerpV = (cur, old, a) => (old != null ? old + (cur - old) * a : cur);
 const POS = [[0, 0], [0, 0], [0, 0], [0, 0]];
 

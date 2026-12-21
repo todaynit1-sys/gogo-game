@@ -2,8 +2,8 @@
 // rally.js 가 필요할 때만 불러온다. render(보기, {me, t, touch}) 가 그린 캔버스를 돌려준다.
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { parseLook } from "../avatar.js?v=4";
-import { makeMochi, poseMochi, makeFan, fanTick, kit } from "./stage3d.js?v=3";
+import { parseLook } from "../avatar.js?v=5";
+import { makeMochi, poseMochi, makeFan, fanTick, kit } from "./stage3d.js?v=4";
 
 const CW = 3, CL = 6.6, NET = 0.95;
 let R = null;      // { renderer, scene, cam, ... }

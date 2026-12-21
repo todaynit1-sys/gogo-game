@@ -1,6 +1,6 @@
 // 배경음악 — 오락실을 위해 새로 지은 짧은 곡들을 브라우저 안에서 칩튠 소리로 합성해 돌린다(음악 파일 없음).
 // 곡 표기: 한 칸 = 8분음표. "C5" 음, "." 쉼, "-" 앞 음 늘이기, "|" 마디 구분(무시). 드럼: k 북, s 스네어, h 하이햇, t 장구 궁편, c 장구 채편.
-import { audio, noiseBuffer } from "./games/kit.js?v=4";
+import { audio, noiseBuffer } from "./games/kit.js?v=5";
 
 const SONGS = {
   // 내 방·로비: 포근하게

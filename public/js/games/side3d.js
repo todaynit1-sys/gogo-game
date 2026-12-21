@@ -5,7 +5,7 @@
 //   g.terrain(h, colW, { soil, grass }); g.mochi(id, look, x, y, {...}); g.rod(...); g.block(...); g.ball(...)
 //   ctx.drawImage(g.close(), 0, 0, W, H)
 
-import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, LW, LH } from "./stage3d.js?v=3";
+import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, LW, LH } from "./stage3d.js?v=4";
 
 let S = null;
 const SP = { t: 0, seed: 0, run: 0, arms: 0, air: 0 };      // poseMochi 옵션 (재사용)

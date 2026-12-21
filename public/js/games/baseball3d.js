@@ -1,5 +1,5 @@
 // 골목 야구의 3D 구장 — 포수 뒤 높은 자리에서 본 내야. 스트라이크 존·공·글자는 2D 로 그 위에 얹는다.
-import { THREE, createStage, makeMochi, poseMochi, mat, box, mesh, blob } from "./stage3d.js?v=3";
+import { THREE, createStage, makeMochi, poseMochi, mat, box, mesh, blob } from "./stage3d.js?v=4";
 
 let S = null;
 const PP = { t: 0, seed: 0, run: 0, swing: 0, swingZ: -0.4, kick: 0, arms: 0 }, BP = { t: 0, seed: 1, run: 0, arms: 2 };      // poseMochi 옵션 (재사용)
