@@ -273,3 +273,5 @@ input[type="text"], input:not([type]) { width: 100%; min-height: 44px; border: 2
 .awaycover small { font-size: 13px; color: #b4b4bd; }
 .awaycount { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; font-size: clamp(80px, 18vmin, 170px); color: #ffd66b; -webkit-text-stroke: 10px #2b2d6e; paint-order: stroke fill; background: rgba(43, 45, 110, .28); pointer-events: none; }
 .awaycover[hidden], .awaycount[hidden] { display: none; }
+
+.tbtn.skill { background: #b79cff; }

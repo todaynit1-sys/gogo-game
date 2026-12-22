@@ -172,3 +172,11 @@ export function label(ctx, str, x, y, size, fill = "#2a2440", stroke = "#fff", a
 export const BOT_NAMES = ["방울이", "씽씽이", "깡총이", "꾸러기"];
 export const SEAT_TINT = ["#ff9db5", "#9bd88a", "#ffd66b", "#8ecbff"];
 export const SEAT_DARK = ["#e56b8c", "#5fae55", "#e3a820", "#4d9be0"];
+
+// 기술 게이지: 왼쪽 위가 (x, y), 너비 w. val 0~1, 다 차면 반짝이며 "name 준비! (key)" 를 보여 준다. t 는 초
+export function gauge(ctx, x, y, w, val, name, key, t = 0, col = "#ffc93c") {
+  const v = Math.max(0, Math.min(1, val)), full = v >= 1, h = 16;
+  ctx.fillStyle = "rgba(43,45,110,.85)"; rr(ctx, x - 3, y - 3, w + 6, h + 6, 11); ctx.fill();
+  if (v > 0.04) { ctx.fillStyle = full ? (Math.sin(t * 9) > 0 ? "#fff3b0" : col) : col; rr(ctx, x, y, Math.max(h, w * v), h, 8); ctx.fill(); }
+  label(ctx, full ? `${name} 준비!${key ? " (" + key + ")" : ""}` : name, x + w / 2, y + 13, 13, full ? "#2b2d6e" : "#fff", full ? null : "rgba(43,45,110,.9)");
+}

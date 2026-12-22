@@ -9,18 +9,19 @@
 //   fx(보기, 기억, snd)                           title(보기, 내 번호)
 //   pack(상태) → 보낼 것   unpack(받은 것) → 보기   viewOf(상태) → 보기   adopt(보기) → 상태
 //   multiDir: 대각선 이동 허용   pointer: 화면 끌기 조준 사용 (step 의 세 번째 인자로 끈 방향이 온다)
+//   action2 → B 단추(Q / 마침표), action3 → C 단추(기술: E·R·왼쪽 Shift / 세미콜론). noPad 게임은 action2·action3 만 단추로 나온다
 //   noPad: 방향 버튼 없이 터치 끌기만 쓰는 게임
 //   hurry(보기) → true 면 시간이 촉박하다고 앱에 알린다(배경음악이 빨라짐)
 
 import { sound, makeLoop, fit, keyboard, touchPad, label, BOT_NAMES, emit, events, isFrozen } from "./kit.js?v=8";
 import { lookStr } from "../avatar.js?v=8";
 
-export const L = 1, R = 2, U = 4, D = 8, A = 16, P = 32, B = 64;   // P = 화면을 끌고 있는 중
+export const L = 1, R = 2, U = 4, D = 8, A = 16, P = 32, B = 64, C = 128;   // P = 화면을 끌고 있는 중
 const DIRS = L | R | U | D;
-const P1 = { KeyA: L, KeyD: R, KeyW: U, KeyS: D, KeyF: A, KeyG: A, KeyQ: B, KeyE: B };
-const P2 = { ArrowLeft: L, ArrowRight: R, ArrowUp: U, ArrowDown: D, Enter: A, Slash: A, ShiftRight: A, Numpad0: A, Period: B, Comma: B };
-const SOLO = { ...P1, ...P2, Space: A };
-const TOUCH = { L, R, U, D, A, B };
+const P1 = { KeyA: L, KeyD: R, KeyW: U, KeyS: D, KeyF: A, KeyG: A, KeyQ: B, KeyE: C, KeyR: C };
+const P2 = { ArrowLeft: L, ArrowRight: R, ArrowUp: U, ArrowDown: D, Enter: A, Slash: A, ShiftRight: A, Numpad0: A, Period: B, Comma: B, Semicolon: C, Quote: C, Numpad1: C };
+const SOLO = { ...P1, ...P2, Space: A, ShiftLeft: C };
+const TOUCH = { L, R, U, D, A, B, C };
 
 export function startHostGame(G, opts) {
   const { canvas, kind } = opts;
@@ -33,7 +34,7 @@ export function startHostGame(G, opts) {
   const winOf = (title) => (/^이겼/.test(title) ? true : /^아쉬/.test(title) ? false : null);
 
   const kb = keyboard(new Set(Object.keys(SOLO)));
-  const pad = touchPad(opts.touchEl, G.noPad ? [] : G.action ? [{ dpad: true }, G.action2 ? [{ id: "B", label: G.action2, cls: "jump" }, { id: "A", label: G.action, cls: "smash big" }] : [{ id: "A", label: G.action, cls: "smash big" }]] : [{ dpad: true }]);
+  const pad = touchPad(opts.touchEl, G.noPad ? (G.action2 || G.action3 ? [[...(G.action2 ? [{ id: "B", label: G.action2, cls: "jump" }] : []), ...(G.action3 ? [{ id: "C", label: G.action3, cls: "skill" }] : [])]] : []) : G.action || G.action3 ? [{ dpad: true }, [...(G.action3 ? [{ id: "C", label: G.action3, cls: "skill" }] : []), ...(G.action2 ? [{ id: "B", label: G.action2, cls: "jump" }] : []), ...(G.action ? [{ id: "A", label: G.action, cls: "smash big" }] : [])]] : [{ dpad: true }]);
 
   // 화면 끌기 조준: 누른 곳에서 끈 만큼(반대 방향으로 쏜다)
   const drag = { on: false, sx: 0, sy: 0, x: 0, y: 0 };
@@ -164,7 +165,7 @@ export function startHostGame(G, opts) {
       } else if (msg[0] === "i") {
         const slot = +msg[1]; if (!(slot >= 0 && slot < 4)) return;
         const part = msg.slice(2).split(":");
-        const nm = parseInt(part[0], 10) & 127;
+        const nm = parseInt(part[0], 10) & 255;
         latch[slot] |= nm & ~remote[slot];
         remote[slot] = nm;
         if (part.length >= 3) {
