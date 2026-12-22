@@ -275,3 +275,10 @@ input[type="text"], input:not([type]) { width: 100%; min-height: 44px; border: 2
 .awaycover[hidden], .awaycount[hidden] { display: none; }
 
 .tbtn.skill { background: #b79cff; }
+/* 가로로 든 휴대폰: 기술 단추를 큰 단추 위에 얹어 화면을 덜 가린다 */
+@media (orientation: landscape) and (max-height: 560px) {
+  .tgroup:has(.skill):has(.big) { display: grid; grid-template-areas: ". c" "b a"; justify-items: center; align-items: end; }
+  .tgroup:has(.big) .skill { grid-area: c; }
+  .tgroup:has(.skill) .jump { grid-area: b; }
+  .tgroup:has(.skill) .big { grid-area: a; }
+}

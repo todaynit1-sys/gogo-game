@@ -2,8 +2,8 @@
 // rally.js 가 필요할 때만 불러온다. render(보기, {me, t, touch}) 가 그린 캔버스를 돌려준다.
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { parseLook } from "../avatar.js?v=8";
-import { makeMochi, poseMochi, makeFan, fanTick, kit } from "./stage3d.js?v=7";
+import { parseLook } from "../avatar.js?v=9";
+import { makeMochi, poseMochi, makeFan, fanTick, kit } from "./stage3d.js?v=8";
 
 const CW = 3, CL = 6.6, NET = 0.95;
 let R = null;      // { renderer, scene, cam, ... }
@@ -139,11 +139,15 @@ function build(touch) {
   const mark = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.44, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe45c, transparent: true, opacity: 0.9, depthWrite: false })); mark.position.y = 0.06; mark.visible = false; scene.add(mark);
   const trail = [];
   for (let i = 0; i < 7; i++) { const t = new THREE.Mesh(ball.geometry, new THREE.MeshBasicMaterial({ color: 0xf4ff9a, transparent: true, opacity: 0.32 - i * 0.04, depthWrite: false })); t.scale.setScalar(0.85 - i * 0.09); scene.add(t); trail.push(t); }
+  // 노을 강타: 공을 감싸는 불빛, 불꼬리, 준비한 사람을 도는 불씨
+  const fireTex = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, "rgba(255,255,225,1)"); g.addColorStop(0.35, "rgba(255,200,70,.95)"); g.addColorStop(0.7, "rgba(255,90,30,.55)"); g.addColorStop(1, "rgba(255,40,20,0)"); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+  const fire = () => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false })); f.visible = false; scene.add(f); return f; };
+  const glowB = fire(), flames = [0, 1, 2, 3, 4, 5, 6].map(fire), auras = [0, 1].map(() => [0, 1, 2, 3].map(fire));
   const sparkTex = canvasTex(64, 64, (c) => { c.strokeStyle = "#fff"; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 24, 0, 7); c.stroke(); });
   const sparks = [];
   for (let i = 0; i < 4; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff2b0 })); s.visible = false; scene.add(s); sparks.push({ s, t: 9 }); }
 
-  return { renderer, scene, cam, sun, ball, ballBlob, mark, trail, hist: [], sparks, fans, blobG, blobM, chars: [null, null], keys: ["", ""], camX: 0, mem: { hc: -1, qc: -1 }, lastT: 0 };
+  return { renderer, scene, cam, sun, ball, ballBlob, mark, trail, hist: [], sparks, glowB, flames, auras, fans, blobG, blobM, chars: [null, null], keys: ["", ""], camX: 0, mem: { hc: -1, qc: -1 }, lastT: 0 };
 }
 
 // 선수: 앞(+z)을 보는 사람(야구 모자 + 오른손 라켓)을 만들고 통째로 돌린다
@@ -178,7 +182,18 @@ export function render(v, env) {
     RP.t = t; RP.seed = i; RP.run = c.run; RP.arms = won ? 1 : 0; RP.air = won ? Math.min(1, win * 2) : 0;
     RP.swing = won ? null : 0.35 - sw * (lob ? 1.7 : 2.5); RP.swingZ = -0.3 - sw * 0.25;
     poseMochi(c, RP);
-    c.body.rotation.y = sw * 0.5; c.body.rotation.x = 0.1 * c.run;
+    c.body.rotation.y = sw * 0.5; c.body.rotation.x = 0.1 * c.run; c.body.position.y = 0;
+    if (p.rc && !p.dx && !p.dz) c.body.rotation.x = -0.4 * p.rc / 16;      // 노을 강타를 받고 뒤로 밀림
+    else if (p.dv || p.rc) {      // 몸을 던져 엎드린 자세 → 천천히 일어남. 던진 쪽으로 몸을 튼다
+      const lie = p.dv ? 1 : p.rc / 30;
+      c.g.rotation.y = lie > 0.4 ? Math.atan2(p.dx, p.dz) : c.g.rotation.y; c.body.rotation.x = 1.25 * lie; c.body.position.y = 0.16 * lie;
+      RP.arms = 2; RP.swing = null; RP.run = 0; poseMochi(c, RP);
+    }
+    R.auras[i].forEach((f, q) => {
+      f.visible = p.fi > 0; if (!f.visible) return;
+      if (q === 3) { const w = 1.9 + Math.sin(t * 12) * 0.2; f.position.set(p.x, 0.75, p.z); f.scale.set(w, w, 1); f.material.opacity = 0.45; }
+      else { const a = t * 7 + q * 2.094, w = 0.42 + Math.sin(t * 20 + q) * 0.08; f.position.set(p.x + Math.cos(a) * 0.75, 0.25 + ((t * 1.3 + q * 0.33) % 1) * 1.2, p.z + Math.sin(a) * 0.75); f.scale.set(w, w * 1.4, 1); f.material.opacity = 0.95; }
+    });
   }
 
   // 공과 그림자, 꼬리
@@ -187,10 +202,13 @@ export function render(v, env) {
   R.ballBlob.position.x = b.x; R.ballBlob.position.z = b.z;
   const bs = 0.2 + Math.min(0.22, b.y * 0.05); R.ballBlob.scale.set(bs, 1, bs); R.ballBlob.material.opacity = Math.max(0.12, 0.42 - b.y * 0.07);
   R.mark.visible = !!v.lm;
-  if (v.lm) { R.mark.position.x = v.lm[0]; R.mark.position.z = v.lm[1]; const k = 1 + Math.sin(t * 10) * 0.12; R.mark.scale.set(k, 1, k); R.mark.material.color.set(v.lm[1] * side > 0 ? 0xffe45c : 0xffffff); R.mark.material.opacity = v.lm[1] * side > 0 ? 0.95 : 0.45; }
+  if (v.lm) { R.mark.position.x = v.lm[0]; R.mark.position.z = v.lm[1]; const k = 1 + Math.sin(t * 10) * 0.12; R.mark.scale.set(k, 1, k); if (v.sb) R.mark.scale.multiplyScalar(1.6); R.mark.material.color.set(v.sb ? 0xff3b2e : v.lm[1] * side > 0 ? 0xffe45c : 0xffffff); R.mark.material.opacity = v.sb || v.lm[1] * side > 0 ? 0.95 : 0.45; }
   R.hist.unshift([b.x, b.y + 0.04, b.z]); if (R.hist.length > 16) R.hist.length = 16;
-  const fast = v.ph === 1 && Math.hypot(b.vx, b.vz) > 9;
-  R.trail.forEach((m, i) => { const h = R.hist[(i + 1) * 2]; m.visible = !!(fast && h); if (h) m.position.set(h[0], h[1], h[2]); });
+  const hot = v.ph === 1 && !!v.sb, cut = v.ph === 1 && !!b.sl, fast = v.ph === 1 && !hot && (cut || Math.hypot(b.vx, b.vz) > 9);
+  R.ball.material.color.set(hot ? 0xff8a3c : cut ? 0x8fd8ff : 0xe9ff45);
+  R.glowB.visible = hot; if (hot) { const w = 1.15 + Math.sin(t * 40) * 0.1 + (v.fz | 0) * 0.06; R.glowB.position.set(b.x, b.y + 0.04, b.z); R.glowB.scale.set(w, w, 1); }
+  R.flames.forEach((m, i) => { const h = R.hist[i * 2 + 1]; m.visible = !!(hot && h); if (m.visible) { const w = 0.85 - i * 0.09; m.position.set(h[0], h[1], h[2]); m.scale.set(w, w, 1); m.material.opacity = 0.85 - i * 0.1; } });
+  R.trail.forEach((m, i) => { const h = R.hist[(i + 1) * 2]; m.visible = !!(fast && h); if (h) m.position.set(h[0], h[1], h[2]); m.material.color.set(cut ? 0x7fc8ff : 0xf4ff9a); });
 
   // 맞는 순간 반짝
   if (R.mem.hc !== v.hc) {

@@ -5,8 +5,8 @@
 //   g.mochi(id, look, x, y, {...}); g.ball(id, x, y, {...}); g.disc(...); g.block(...); g.pin(...)
 //   const cv = g.close();  ← 3D 로 그린 캔버스.  g.at(x, y, h) → 화면 좌표,  g.pick(sx, sy) → 판 좌표
 
-import { bodyColors } from "../avatar.js?v=8";
-import { kit, THREE, createStage, makeMochi, poseMochi, addMochi, removeMochi, mat, basic, box, mesh, canvasTex, blob, LW, LH } from "./stage3d.js?v=7";
+import { bodyColors } from "../avatar.js?v=9";
+import { kit, THREE, createStage, makeMochi, poseMochi, addMochi, removeMochi, mat, basic, box, mesh, canvasTex, blob, LW, LH } from "./stage3d.js?v=8";
 
 let S = null;
 const TP = { t: 0, seed: 0, run: 0, sit: 0, arms: 0, swing: null, swingZ: null }, BP = { t: 0, seed: 0, run: 0, swing: 0, swingZ: -0.35, arms: 0 };      // poseMochi 옵션 (재사용)

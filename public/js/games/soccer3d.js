@@ -1,8 +1,8 @@
 // 골목 축구의 3D 무대
 // 공은 높이(z)를 가진다: 2D 좌표 (x, y, z) → 3D (X(x), 0.34 + z·K, Z(y)).
 // 카메라는 고정(조작이 화면 기준이라서)이고, 공 쪽으로 살짝 따라가고 골이 나면 골대 쪽으로 당겨 본다.
-import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=7";
-import { parseLook } from "../avatar.js?v=8";
+import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=8";
+import { parseLook } from "../avatar.js?v=9";
 
 const K = 1 / 44, X = (x) => (x - 480) * K, Z = (y) => (y - 280) * K;      // 2D 좌표 → 3D
 const FX0 = 48, FX1 = 912, FY0 = 58, FY1 = 502, GY0 = 205, GY1 = 355, TEAM = [0xff5d73, 0x4d9be0], TEAM_CSS = ["#ff5d73", "#4d9be0"];
@@ -155,7 +155,7 @@ export function render(v, env, fd) {
   const { st } = S, t = env.t, dt = Math.min(0.1, Math.max(0, t - st.lastT)), prev = env.prev;
   ALPHA = env.alpha;
   S.frame++;
-  if (!S.mem) S.mem = { gk: v.gk, tk: v.tk, bo: v.bo, kk: v.kk };
+  if (!S.mem) S.mem = { gk: v.gk, tk: v.tk, bo: v.bo, kk: v.kk, dz: v.dz };
   const mem = S.mem;
 
   // 공
@@ -169,17 +169,17 @@ export function render(v, env, fd) {
   // 꼬리: 지난 위치를 고리 버퍼에 담아 두고 띄엄띄엄 보여 준다
   const h = S.hist, hi = (S.hn++ % N_HIST) * 3;
   h[hi] = bx; h[hi + 1] = BRAD + bh; h[hi + 2] = bz;
-  const speed = Math.hypot(v.b.vx, v.b.vy), fireOn = v.b.f > 0 && v.ph === 1, fast = fireOn || speed > 11.5;
+  const speed = Math.hypot(v.b.vx, v.b.vy), sup = v.b.su > 0, fireOn = v.b.f > 0 && v.ph === 1, fast = fireOn || speed > 11.5;
   for (let i = 0; i < N_TRAIL; i++) {
     const m = S.trail[i], back = (i + 1) * 2;
     if (!fast || S.hn <= back) { m.visible = false; continue; }
     const j = ((S.hn - 1 - back) % N_HIST + N_HIST) % N_HIST * 3;
     m.visible = true; m.position.set(h[j], h[j + 1], h[j + 2]);
-    m.material.color.setHex(fireOn ? (i < 3 ? 0xffc23a : 0xff5a2a) : 0xffffff);
+    m.material.color.setHex(fireOn && sup ? (i < 3 ? 0xff9be8 : 0x8a4fe0) : fireOn ? (i < 3 ? 0xffc23a : 0xff5a2a) : 0xffffff);
     m.material.opacity = (fireOn ? 0.5 : 0.18) - i * (fireOn ? 0.055 : 0.02);
   }
   S.fire.visible = fireOn;
-  if (fireOn) { S.fire.position.set(bx, BRAD + bh, bz); const f = 1.5 + Math.sin(t * 30) * 0.2; S.fire.scale.set(f, f, 1); }
+  if (fireOn) { S.fire.position.set(bx, BRAD + bh, bz); const f = (sup ? 2.6 : 1.5) + Math.sin(t * 30) * 0.2; S.fire.material.color.setHex(sup ? 0xff8ae0 : 0xffffff); S.fire.scale.set(f, f, 1); }
 
   // 카메라: 공 쪽으로 살짝, 슬로 모션이면 조금 당기고, 골이 나면 골대 쪽으로 확대
   const celeb = v.ph === 2 && !v.over && CELEB - v.tm < 110;
@@ -206,11 +206,14 @@ export function render(v, env, fd) {
     // 차기: 오른발을 앞으로 / 모으기: 오른발을 뒤로 젖힘 / 대시: 몸을 숙임 / 골 세리머니: 만세
     SP.t = t; SP.seed = i; SP.run = c.run; SP.kick = kick > 1 ? 1 : -0.6 * ch; SP.arms = MO.lift > 0.02 ? 1 : 0; SP.air = MO.lift > 0.02 ? Math.min(1, MO.lift * 3) : 0;
     poseMochi(c, SP);
+    if (p.tn > 0) { c.g.rotation.y += (1 - p.tn / 24) * Math.PI * 2; c.parts.armL.rotation.z = 1.5; c.parts.armR.rotation.z = -1.5; if (S.frame % 3 === 0) { const an = t * 20; puff(x + Math.cos(an) * 0.6, 0.15, z + Math.sin(an) * 0.6, 0.7, 0.35); } }      // 팽이 돌기: 팔 벌리고 빙글
     c.body.rotation.x = down ? ((p.tb - IMMUNE) / TUMBLE) * Math.PI * 2 : dash > 1 ? 0.38 : ch > 0 ? -0.15 * ch : 0.12 * c.run;      // 가로채기 당하면 데굴
     if (c.ring) {
       const sweet = p.ch >= CH_SW0 && p.ch <= CH_SW1;
-      c.ring.material.color.setHex(p.fi ? 0xff8a3c : sweet ? 0xffd23c : p.sp > 0 && ((t * 8) | 0) % 2 ? 0xffe066 : TEAM[p.team]);
-      c.ring.material.opacity = p.dc <= 0 || sweet || p.fi ? 0.95 : 0.45;      // 대시 준비되면 고리가 또렷해진다
+      const load = p.ch > 6 && v.tg[p.team] >= 1;      // 대포를 모으는 중: 고리가 커졌다 작아졌다
+      const rs = p.tn > 6 ? 1.35 : load ? 1.4 + Math.sin(t * 20) * 0.2 : 1; c.ring.scale.set(rs, 1, rs);
+      c.ring.material.color.setHex(p.tn > 0 ? 0xb79cff : load ? 0xff9be8 : p.fi ? 0xff8a3c : sweet ? 0xffd23c : p.sp > 0 && ((t * 8) | 0) % 2 ? 0xffe066 : TEAM[p.team]);
+      c.ring.material.opacity = p.dc <= 0 || sweet || p.fi || p.tn > 0 || load ? 0.95 : 0.45;      // 대시 준비되면 고리가 또렷해진다
     }
     if (p.ds > 0 && S.frame % 2 === 0) puff(x - p.dx * 0.45, 0.2, z - p.dy * 0.45, 0.9, 0.45);
     if (p.sp > 0 && S.frame % 6 === 0 && Math.hypot(p.vx, p.vy) > 2) puff(x, 0.15, z, 0.6, 0.35);
@@ -222,7 +225,8 @@ export function render(v, env, fd) {
   // 일어난 일에 맞춘 효과
   if (v.tk !== mem.tk) { mem.tk = v.tk; for (let k = 0; k < 5; k++) puff(bx + (Math.random() - 0.5) * 0.8, 0.2, bz + (Math.random() - 0.5) * 0.8, 1.3, 0.6); }
   if (v.bo !== mem.bo) { mem.bo = v.bo; puff(bx, 0.1, bz, 0.7, 0.4); }
-  if (v.kk !== mem.kk) { mem.kk = v.kk; if (v.kh === 2) for (let k = 0; k < 3; k++) puff(bx, 0.3, bz, 1.4, 0.5); }
+  if (v.kk !== mem.kk) { mem.kk = v.kk; if (v.kh === 2 || v.kh === 4) for (let k = 0; k < (v.kh === 4 ? 8 : 3); k++) puff(bx + (Math.random() - 0.5) * (v.kh - 2), 0.3, bz + (Math.random() - 0.5) * (v.kh - 2), v.kh === 4 ? 2 : 1.4, 0.6); }
+  if (v.dz !== mem.dz) { mem.dz = v.dz; for (let k = 0; k < 6; k++) puff(bx + Math.cos(k) * 0.9, 0.2, bz + Math.sin(k) * 0.9, 1.1, 0.5); }
   if (v.gk !== mem.gk) {
     mem.gk = v.gk;
     const side = v.lg === 0 ? 1 : 0, gxx = X(v.lg === 0 ? FX1 : FX0);

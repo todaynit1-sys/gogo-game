@@ -2,8 +2,8 @@
 // kart.js 가 필요할 때만 불러온다. render(보기, env, 트랙, 카트 자세, 물건 자세, 따라갈 카트) → { cv, tags }
 // 반복되는 것(벽·관중·고깔·덤불·상자·웅덩이)은 모양·재질을 하나만 만들어 나눠 쓰고, 많은 것은 InstancedMesh 로 한 번에 그린다.
 
-import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, canvasTex, kit, LW, LH } from "./stage3d.js?v=7";
-import { parseLook } from "../avatar.js?v=8";
+import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, canvasTex, kit, LW, LH } from "./stage3d.js?v=8";
+import { parseLook } from "../avatar.js?v=9";
 
 const KART_COL = [0xff5d73, 0x4d9be0, 0xffa91e, 0x2fae74];      // kart.js 의 KART_COL 과 같게
 const START = 200;                                                 // kart.js 의 START 와 같게
@@ -174,6 +174,18 @@ function build(touch, T) {
   const boxes = new THREE.InstancedMesh(box(1.25, 1.25, 1.25), new THREE.MeshStandardMaterial({ map: qTex, transparent: true, opacity: 0.9, emissive: 0x5a3c9a, emissiveIntensity: 0.35, roughness: 0.4 }), T.bxs.length);
   boxes.castShadow = true; sc.add(boxes);
 
+  // 점프대: 비스듬한 판 + 화살표 무늬
+  const rampTex = canvasTex(64, 64, (c) => { c.fillStyle = "#ffa53a"; c.fillRect(0, 0, 64, 64); c.fillStyle = "#fff8ee"; for (const y of [6, 34]) { c.beginPath(); c.moveTo(8, y + 20); c.lineTo(32, y); c.lineTo(56, y + 20); c.lineTo(56, y + 28); c.lineTo(32, y + 9); c.lineTo(8, y + 28); c.fill(); } });
+  rampTex.center.set(0.5, 0.5); rampTex.rotation = Math.PI;      // 화살표가 달리는 쪽을 가리키게
+  const rampM = new THREE.MeshStandardMaterial({ map: rampTex, roughness: 0.6, emissive: 0xff8a1e, emissiveIntensity: 0.25 }), rampS = mat(0x2b2d6e, 0.7), rampG = box(4.6, 0.14, 3.2), legG = box(0.24, 0.8, 0.24);
+  for (const r of T.rps) {
+    const g = new THREE.Group(), top = mesh(rampG, rampM, 0, 0.42, 0); top.rotation.x = -0.24; g.add(top);
+    for (const sx of [-1, 1]) g.add(mesh(legG, rampS, sx * 2, 0.36, 1.35));
+    g.position.set(r.x, 0, r.z); g.rotation.y = Math.PI / 2 - r.a; sc.add(g);
+  }
+  // 널뛰기 충격 고리(카트마다 하나)와 바람길 줄
+  const ringG = new THREE.RingGeometry(0.86, 1, 36).rotateX(-Math.PI / 2), shocks = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(ringG, basic(0xfff0b0, { transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.position.y = 0.12; sc.add(m); return m; });
+  const windG = box(0.05, 0.05, 2.4), windM = basic(0xd8f6ff, { transparent: true, opacity: 0.6, depthWrite: false });
   // 카트: 모양·재질은 하나씩만 만들고 네 대가 나눠 쓴다
   const KG = {
     base: box(1.8, 0.34, 2.6), nose: new THREE.CapsuleGeometry(0.3, 1.2, 2, 8).rotateZ(Math.PI / 2), seat: box(1.2, 0.7, 0.28),
@@ -191,7 +203,7 @@ function build(touch, T) {
   const sparkM = [0xfff2d0, 0x6fd0ff, 0xff9a3c].map((c) => new THREE.SpriteMaterial({ map: sparkTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   const starTex = canvasTex(32, 32, (c) => { c.fillStyle = "#ffe45c"; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 6 : 15; c.lineTo(16 + Math.cos(a) * r, 16 + Math.sin(a) * r); } c.fill(); });
   const starM = new THREE.SpriteMaterial({ map: starTex, transparent: true, depthWrite: false });
-  extra.push(...sparkM, starM, sparkTex, starTex);
+  extra.push(...sparkM, starM, sparkTex, starTex, rampTex, rampM);
   const karts = [0, 1, 2, 3].map((i) => {
     const root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt);
     const b = KM.body[i];
@@ -209,9 +221,10 @@ function build(touch, T) {
     const shield = new THREE.Mesh(KG.shield, KM.shield); shield.position.y = 0.9; shield.visible = false; tilt.add(shield);
     const sparks = [-1, 1].map((sx) => { const sp = new THREE.Sprite(sparkM[0]); sp.position.set(sx * 0.98, 0.25, -1.1); sp.visible = false; tilt.add(sp); return sp; });
     const stars = [0, 1, 2].map(() => { const sp = new THREE.Sprite(starM); sp.scale.set(0.5, 0.5, 1); sp.visible = false; tilt.add(sp); return sp; });
+    const winds = [0, 1, 2, 3].map(() => { const w = new THREE.Mesh(windG, windM); w.visible = false; root.add(w); return w; });
     const shadow = new THREE.Mesh(KG.blob, KM.blob); shadow.scale.set(1.25, 1, 1.7);
     sc.add(root, shadow);
-    return { root, tilt, wheels, fronts, flame, shield, sparks, stars, shadow, driver: null, key: "", pa: 0, spin: 0 };
+    return { winds, shock: shocks[i], st: 9, pj: 0, root, tilt, wheels, fronts, flame, shield, sparks, stars, shadow, driver: null, key: "", pa: 0, spin: 0 };
   });
 
   // 비눗물 웅덩이와 종이 로켓 (미리 만들어 두고 켜고 끈다)
@@ -267,16 +280,24 @@ export function render(v, env, T, pose, opose, fol) {
     c.root.position.set(p.x, 0, p.z);
     c.root.rotation.y = Math.PI / 2 - p.a - (k.dr ? k.dr * 0.38 : 0) + c.spin;
     const hop = k.hp ? Math.sin((k.hp / 12) * Math.PI) * 0.5 : 0, fin = v.over && v.over.r && v.over.r[0] === i ? Math.abs(Math.sin(t * 6)) * 0.35 : 0;
-    c.tilt.position.y = hop + fin;
-    c.tilt.rotation.z = (k.dr ? -k.dr * 0.12 : 0) - Math.max(-0.1, Math.min(0.1, yr * 0.04));
+    // 점프: 붕 떠올라 앞을 들었다 숙이고, 묘기를 하면 옆으로 한 바퀴
+    const f0 = k.jp > 0 && k.jm > 0 ? 1 - k.jp / k.jm : -1, big = k.jm > 44, air = f0 >= 0 ? Math.sin(f0 * Math.PI) * (big ? 3.4 : 2.3) : 0, tr = k.tk > 0 ? Math.min(1, k.tk / 18) : 0;
+    if (c.pj > 0 && k.jp <= 0 && c.pb) c.st = 0;      // 널뛰기로 내려앉은 순간
+    c.pj = k.jp; if (k.jp > 0) c.pb = big;
+    c.st += dt; c.shock.visible = c.st < 0.45;
+    if (c.shock.visible) { const q = c.st / 0.45, r = 1 + q * 5; c.shock.position.x = p.x; c.shock.position.z = p.z; c.shock.scale.set(r, 1, r); c.shock.material.opacity = 0.85 * (1 - q); }
+    for (let w = 0; w < 4; w++) { const wd = c.winds[w]; wd.visible = k.dw > 12; if (wd.visible) wd.position.set((w % 2 ? 1 : -1) * (1.15 + (w > 1 ? 0.25 : 0)), 0.6 + (w > 1 ? 0.7 : 0), 2.5 - ((t * 9 + w * 1.7) % 5)); }
+    c.tilt.position.y = hop + fin + air; c.tilt.rotation.x = f0 >= 0 ? -0.3 * Math.cos(f0 * Math.PI) : 0;
+    const sh = 1 - Math.min(0.5, air * 0.16); c.shadow.scale.set(1.25 * sh, 1, 1.7 * sh);
+    c.tilt.rotation.z = tr * TAU + (k.dr ? -k.dr * 0.12 : 0) - Math.max(-0.1, Math.min(0.1, yr * 0.04));
     const roll = (k.v * dt) / 0.4;
     for (const w of c.wheels) w.rotation.x += roll;
     const steerVis = Math.max(-0.45, Math.min(0.45, -yr * 0.22));
     for (const f of c.fronts) f.rotation.y = steerVis;
     if (c.driver) {
       const d = c.driver; d.body.rotation.z = Math.max(-0.2, Math.min(0.2, yr * 0.06));
-      DRV.t = t; DRV.seed = i; DRV.arms = fin ? 1 : 2; poseMochi(d, DRV);      // 1등으로 들어오면 만세
-      if (!fin) { const st2 = Math.max(-0.4, Math.min(0.4, -yr * 0.2)); d.parts.armL.rotation.z = 0.18 + st2; d.parts.armR.rotation.z = -0.18 + st2; }      // 운전대 돌리기
+      DRV.t = t; DRV.seed = i; DRV.arms = fin || tr ? 1 : 2; poseMochi(d, DRV);      // 1등으로 들어오면 만세
+      if (!fin && !tr) { const st2 = Math.max(-0.4, Math.min(0.4, -yr * 0.2)); d.parts.armL.rotation.z = 0.18 + st2; d.parts.armR.rotation.z = -0.18 + st2; }      // 운전대 돌리기
     }
     c.flame.visible = k.bo > 0;
     if (k.bo > 0) { const f = 0.8 + Math.random() * 0.5; c.flame.scale.set(f, f, 0.8 + Math.random() * 0.8); }

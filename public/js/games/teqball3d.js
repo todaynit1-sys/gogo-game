@@ -1,8 +1,8 @@
 // 테크볼의 3D 무대 — 한낮 옥상 코트, 휘어진 탁자와 투명 네트, 진짜 무늬 축구공.
 // teqball.js 가 필요할 때만 불러온다. render(보기, {me, t, touch}) 가 그린 캔버스를 돌려준다.
 
-import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, blob, canvasTex } from "./stage3d.js?v=7";
-import { parseLook } from "../avatar.js?v=8";
+import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, blob, canvasTex } from "./stage3d.js?v=8";
+import { parseLook } from "../avatar.js?v=9";
 
 const TW = 1.05, TL = 1.95, NETY = 0.79, BR = 0.12, top = (z) => 0.62 - 0.155 * (z / TL) * (z / TL);
 let S = null;
@@ -65,7 +65,12 @@ function build(touch) {
   for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(ball.geometry, basic(0xffe08a, { transparent: true, opacity: 0.34 - i * 0.05, depthWrite: false })); m.scale.setScalar(0.92 - i * 0.1); m.visible = false; sc.add(m); trail.push(m); }
   const mark = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.36, 32).rotateX(-Math.PI / 2), basic(0xffe45c, { transparent: true, opacity: 0.95, depthWrite: false })); mark.position.y = 0.06; sc.add(mark);
   const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c) => { c.strokeStyle = "#fff"; c.lineWidth = 7; c.beginPath(); c.arc(32, 32, 24, 0, 7); c.stroke(); }), transparent: true, depthWrite: false, color: 0xfff2b0 })); spark.visible = false; sc.add(spark);
-  return { st, ball, bs, bt, trail, mark, spark, sparkT: 9, big: false, hist: [], hc: -1, chars: [null, null], keys: ["", ""], camX: 0, lt: 0, q: new THREE.Quaternion(), ax: new THREE.Vector3(), lb: [0, 0, 0] };
+  // 감아차기: 공 둘레를 도는 보라 고리 둘, 소용돌이 꼬리, 준비한 사람을 도는 별빛
+  const swirlM = basic(0x9a5bff, { transparent: true, opacity: 0.85, depthWrite: false }), swirlG = new THREE.TorusGeometry(0.24, 0.022, 6, 26, 4.6), swirl = [0, 1].map(() => { const m = new THREE.Mesh(swirlG, swirlM); m.visible = false; sc.add(m); return m; });
+  const starTex = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 1, 32, 32, 31); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(205,165,255,.95)"); g.addColorStop(1, "rgba(130,70,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+  const star = () => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, transparent: true, depthWrite: false })); f.visible = false; sc.add(f); return f; };
+  const tail = [0, 1, 2, 3, 4, 5, 6].map(star), auras = [0, 1].map(() => [0, 1, 2, 3].map(star));
+  return { swirl, tail, auras, st, ball, bs, bt, trail, mark, spark, sparkT: 9, big: false, hist: [], hc: -1, chars: [null, null], keys: ["", ""], camX: 0, lt: 0, q: new THREE.Quaternion(), ax: new THREE.Vector3(), lb: [0, 0, 0] };
 }
 
 const PO = { t: 0, seed: 0, run: 0, air: 0, arms: 0, kick: 0, nod: 0 };
@@ -90,6 +95,16 @@ export function render(v, env) {
     else if (ac === 4) { PO.kick = Math.min(1, k * 1.5); PO.air = 0.5 * k; tilt = -0.45 * k; roll2 = 1.15 * k; lift = 0.5 * k; }
     if (won) { PO.arms = 1; lift = Math.abs(Math.sin(t * 7)) * 0.4; }
     c.body.rotation.x = tilt; c.body.rotation.z += roll2; c.g.position.y += lift;
+    if (p.dv || p.rc) {      // 몸을 던져 엎드린 자세 → 천천히 일어남
+      const lie = p.dv ? 1 : p.rc / 22;
+      if (lie > 0.4) c.g.rotation.y = Math.atan2(p.dx * f, p.dz * f);
+      c.body.rotation.x = 1.25 * lie; c.body.rotation.z = 0; PO.arms = 1; PO.run = 0; PO.kick = 0.5 * lie; PO.air = 0;      // 손은 못 쓰니 다리를 뻗는다
+    }
+    S.auras[i].forEach((m, q) => {
+      m.visible = p.fi > 0; if (!m.visible) return;
+      if (q === 3) { const w = 1.8 + Math.sin(t * 12) * 0.2; m.position.set(p.x * f, 0.7, p.z * f); m.scale.set(w, w, 1); m.material.opacity = 0.4; }
+      else { const a2 = t * 7 + q * 2.094, w = 0.36 + Math.sin(t * 20 + q) * 0.07; m.position.set(p.x * f + Math.cos(a2) * 0.65, 0.25 + ((t * 1.3 + q * 0.33) % 1) * 1.1, p.z * f + Math.sin(a2) * 0.65); m.scale.set(w, w, 1); m.material.opacity = 0.95; }
+    });
     poseMochi(c, PO);
   }
 
@@ -102,10 +117,12 @@ export function render(v, env) {
   S.bs.visible = !on; S.bs.position.x = bx; S.bs.position.z = bz; const g = 0.14 + Math.min(0.14, b.y * 0.06); S.bs.scale.set(g, 1, g);
   S.bt.visible = on; S.bt.position.set(bx, top(b.z) + 0.012, bz); S.bt.rotation.x = 0.31 * (bz / (TL * TL)); S.bt.scale.set(g, 1, g);
   S.hist.unshift([bx, b.y, bz]); if (S.hist.length > 14) S.hist.length = 14;
-  const fast = v.ph === 1 && v.hk === 2;
+  const hot = v.ph === 1 && !!v.sb, fast = v.ph === 1 && v.hk === 2 && !hot;
+  S.swirl.forEach((m, i) => { m.visible = hot; if (hot) { const w = 1 + (v.fz | 0) * 0.05; m.position.set(bx, b.y, bz); m.rotation.set(1.1 + i * 0.9, i * 1.3, t * 24 * (i ? -1 : 1)); m.scale.set(w, w, w); } });
+  S.tail.forEach((m, i) => { const h = S.hist[i * 2 + 1]; m.visible = !!(hot && h); if (m.visible) { const w = 0.55 - i * 0.06; m.position.set(h[0], h[1], h[2]); m.scale.set(w, w, 1); m.material.opacity = 0.9 - i * 0.11; } });
   S.trail.forEach((m, i) => { const h = S.hist[(i + 1) * 2]; m.visible = !!(fast && h); if (h) m.position.set(h[0], h[1], h[2]); });
   S.mark.visible = !!v.lm;
-  if (v.lm) { const k = 1 + Math.sin(t * 10) * 0.1; S.mark.position.x = v.lm[0] * f; S.mark.position.z = v.lm[1] * f; S.mark.scale.set(k, 1, k); S.mark.material.color.set(v.lm[2] ? 0xffe45c : 0xffffff); S.mark.material.opacity = v.lm[2] ? 0.95 : 0.4; }
+  if (v.lm) { const k = 1 + Math.sin(t * 10) * 0.1; S.mark.position.x = v.lm[0] * f; S.mark.position.z = v.lm[1] * f; S.mark.scale.set(v.sb ? k * 1.5 : k, 1, v.sb ? k * 1.5 : k); S.mark.material.color.set(v.sb ? 0xff3b2e : v.lm[2] ? 0xffe45c : 0xffffff); S.mark.material.opacity = v.sb || v.lm[2] ? 0.95 : 0.4; }
   if (S.hc !== v.hc) { if (S.hc >= 0) { S.sparkT = 0; S.big = v.hk === 2; S.spark.position.set(bx, b.y, bz); S.spark.material.color.set(S.big ? 0xff9a3c : 0xffffff); } S.hc = v.hc; }
   S.sparkT += dt; const k = S.sparkT / 0.3; S.spark.visible = k < 1; if (k < 1) { const s = (S.big ? 1.9 : 0.8) * (0.3 + k); S.spark.scale.set(s, s, 1); S.spark.material.opacity = 1 - k; }
 

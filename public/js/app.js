@@ -1,8 +1,8 @@
 // 한판 오락실 — 로비, 방 대기실, 게임 실행
 import { SITE, GAMES } from "./config.js";
-import { unlockAudio, sound, events, BOT_NAMES, isAway, setAway, setFrozen } from "./games/kit.js?v=8";
-import { music } from "./music.js?v=7";
-import { BODY, FACES, HATS, PATTERNS, ACCS, SKINS, HAIR_COLORS, drawMochi, parseLook, lookStr, randomLook, cuteLook, personStyle } from "./avatar.js?v=8";
+import { unlockAudio, sound, events, BOT_NAMES, isAway, setAway, setFrozen } from "./games/kit.js?v=9";
+import { music } from "./music.js?v=8";
+import { BODY, FACES, HATS, PATTERNS, ACCS, SKINS, HAIR_COLORS, drawMochi, parseLook, lookStr, randomLook, cuteLook, personStyle } from "./avatar.js?v=9";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -33,7 +33,7 @@ let soloMode = 0;         // 혼자·한 키보드에서 고른 경기 방식(�
 let gameId = null, sawLobby = false, overPending = false;
 
 // 게임 모듈은 고를 때 불러온다
-const VER = "?v=53";
+const VER = "?v=54";
 const mods = {};
 const loadMod = (id) => (mods[id] = mods[id] || import("./games/" + id + ".js" + VER));
 

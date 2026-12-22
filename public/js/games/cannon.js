@@ -1,10 +1,11 @@
 // 쾅쾅 포격전 — 번갈아 가며 각도와 힘을 맞춰 포탄을 쏜다. 땅이 파이고, 바람이 분다.
 // 포탄 다섯 가지, 판마다 다른 지형과 하늘. 마지막까지 버틴 사람이 승리.
+// 낙하산 점프(C)로 자리를 옮기고, 맞을수록 차는 역전 게이지가 차면 역전탄을 받는다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=9";
-import { drawMochi, parseLook } from "../avatar.js?v=8";
-import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=8";
+import { startHostGame, L, R, U, D, A, B, C } from "./hostgame.js?v=10";
+import { drawMochi, parseLook } from "../avatar.js?v=9";
+import { rr, label, jingle, gauge, SEAT_DARK } from "./kit.js?v=9";
 
 const W = 960, H = 540, COLW = 4, NC = 240, GRAV = 0.12, WINDK = 0.012, START = 100, TURN = 20 * 60, FUEL = 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -21,7 +22,9 @@ const SHELLS = [
   { name: "세발탄", r: 34, d: 34, n: 2, col: "#ffc93c" },
   { name: "굴착탄", r: 56, d: 24, n: 2, dig: 2.1, col: "#8a5a3c" },
   { name: "통통탄", r: 46, d: 52, n: 2, bn: 2, col: "#5fe0c8" },
+  { name: "역전탄", r: 40, d: 28, n: 0, col: "#b79cff" },      // 역전 게이지로만 얻는다. 꼭대기에서 다섯으로 갈라진다
 ];
+const BACK = 5, JUMPS = 2;
 const THEMES = [
   { name: "낮", sky: ["#7cc9ff", "#fbe8c8"], soil: ["#b98a55", "#7a5633"], grass: "#6fbf5a", edge: "#4f9a41", cloud: "rgba(255,255,255,.75)" },
   { name: "노을", sky: ["#ff9f7a", "#ffe2a8"], soil: ["#a8684a", "#6e3f2c"], grass: "#d9a441", edge: "#b07d22", cloud: "rgba(255,240,220,.7)" },
@@ -65,9 +68,9 @@ function init(seats) {
   const p = seats.map((_, i) => {
     const x = Math.round((W * (i + 0.5)) / n + Math.random() * 40 - 20), c = Math.round(x / COLW), base = h[c];
     for (let k = -5; k <= 5; k++) if (h[c + k] != null) h[c + k] = base;      // 대포 밑은 평평하게
-    return { x, y: base, vy: 0, hp: MAXHP, f: x < W / 2 ? 1 : -1, el: 50, pw: 0, fuel: FUEL, al: 1, pa: 0, pb: 0, w: 0, sd: 0, xt: 0, am: SHELLS.map((k) => k.n) };
+    return { x, y: base, vy: 0, hp: MAXHP, f: x < W / 2 ? 1 : -1, el: 50, pw: 0, fuel: FUEL, al: 1, pa: 0, pb: 0, w: 0, sd: 0, xt: 0, rg: 0, jp: JUMPS, ju: 0, pc: 0, am: SHELLS.map((k) => k.n) };
   });
-  const s = { tick: 0, seats, h, hv: 1, map, th: (Math.random() * THEMES.length) | 0, p, turn: 0, ph: 0, tl: TURN, tm: 0, wind: newWind(), sh: [], ex: [], it: [], msg: [], over: null, fc: 0, bc: 0, dc: 0, tn: 0, wc: 0, bn: 0, ic: 0, fall: 0 };
+  const s = { tick: 0, seats, h, hv: 1, map, th: (Math.random() * THEMES.length) | 0, p, turn: 0, ph: 0, tl: TURN, tm: 0, wind: newWind(), sh: [], ex: [], it: [], msg: [], over: null, fc: 0, bc: 0, dc: 0, tn: 0, wc: 0, bn: 0, ic: 0, fall: 0, jc: 0, gc: 0, sc: 0 };
   spawnItem(s);
   return s;
 }
@@ -86,7 +89,7 @@ function give(s, i, at) {
   const it = s.it[at], p = s.p[i]; let text = ITEMS[it.k].name;
   s.it.splice(at, 1); s.ic++;
   if (it.k === 0) { p.hp = Math.min(MAXHP, p.hp + 50); text = "체력 +50"; }
-  else if (it.k === 1) { const k = 1 + ((Math.random() * (SHELLS.length - 1)) | 0); p.am[k]++; text = SHELLS[k].name + " +1"; }
+  else if (it.k === 1) { const k = 1 + ((Math.random() * (BACK - 1)) | 0); p.am[k]++; text = SHELLS[k].name + " +1"; }
   else if (it.k === 2) { p.sd = 1; text = "방패!"; }
   else { p.xt = 1; text = "한 번 더!"; }
   s.msg.push({ x: Math.round(p.x), y: Math.round(p.y - 80), text, t: 0 });
@@ -101,10 +104,25 @@ function muzzle(s, p) {
 function fire(s) {
   const p = s.p[s.turn], [x, y, r] = muzzle(s, p), v = speedOf(Math.max(3, p.pw)), k = p.w, sh = SHELLS[k];
   for (const off of k === 2 ? [-0.075, 0, 0.075] : [0]) {
-    s.sh.push({ x, y, vx: Math.cos(r + off) * v * p.f, vy: -Math.sin(r + off) * v, age: 0, k, bn: sh.bn || 0 });
+    s.sh.push({ x, y, vx: Math.cos(r + off) * v * p.f, vy: -Math.sin(r + off) * v, age: 0, k, bn: sh.bn || 0, sp: k === BACK ? 1 : 0 });
   }
   if (k > 0 && --p.am[k] <= 0) p.w = 0;      // 다 쓰면 기본탄으로
   p.pw = 0; s.ph = 1; s.fc++;
+}
+
+// 낙하산 점프: 보는 쪽으로 뛰어올라 천천히 내려온다. 높은 절벽에는 막힌다
+function glide(s, p) {
+  p.vy = Math.min(1.6, p.vy + 0.2); p.y += p.vy;
+  const nx = clamp(p.x + p.f * 1.9, 16, W - 16);
+  if (ty(s, nx) >= p.y - 14) p.x = nx;
+  const g = ty(s, p.x);
+  if (g >= VOID_Y) { if (p.y > H - 60) p.ju = 0; }      // 구멍 위에서는 그대로 떨어진다
+  else if (p.vy > 0 && p.y >= g) { p.y = g; p.vy = 0; p.ju = 0; }
+}
+function landing(s, p, f) {      // 지금 뛰면 내려앉을 곳 (구멍이면 null)
+  const q = { x: p.x, y: p.y, vy: -6.3, f, ju: 1 };
+  for (let k = 0; k < 500 && q.ju; k++) glide(s, q);
+  return isVoid(s, q.x) ? null : q.x;
 }
 
 function boom(s, x, y, k) {
@@ -126,6 +144,9 @@ function boom(s, x, y, k) {
       if (p.sd) { dmg = Math.ceil(dmg / 2); p.sd = 0; }      // 방패는 한 번의 피해를 절반으로
       p.hp -= dmg;
       if (p.hp <= 0) { p.hp = 0; p.al = 0; s.dc++; }
+      else if (p !== s.p[s.turn] && !p.am[BACK] && (p.rg = Math.min(100, p.rg + dmg)) >= 100) {      // 맞을수록 차는 역전 게이지
+        p.rg = 0; p.am[BACK] = 1; s.gc++; s.msg.push({ x: Math.round(clamp(p.x, 80, W - 80)), y: Math.round(p.y - 100), text: "역전탄 장전!", t: 0 });
+      }
     }
   }
 }
@@ -137,7 +158,7 @@ function nextTurn(s) {
   if (was.al && was.xt) was.xt = 0;      // '한 번 더'를 얻었으면 같은 사람이 또 쏜다
   else do { s.turn = (s.turn + 1) % s.p.length; } while (!s.p[s.turn].al);
   const p = s.p[s.turn];
-  p.fuel = FUEL; p.pw = 0; p.pa = 0; p.pb = 0;
+  p.fuel = FUEL; p.pw = 0; p.pa = 0; p.pb = 0; p.pc = 0;
   s.ph = 0; s.tl = TURN; s.wind = newWind(); s.tn++;
   if (s.tn % 2 === 0 && s.it.length < 3) spawnItem(s);
 }
@@ -155,6 +176,11 @@ function step(s, masks) {
   }
   for (const p of s.p) {      // 대포: 발밑 땅이 꺼지면 떨어지고, 구멍이면 낭떠러지로
     if (!p.al) continue;
+    if (p.ju) {
+      glide(s, p);
+      for (let at = s.it.length - 1; at >= 0; at--) if (Math.abs(s.it[at].x - p.x) < 24 && Math.abs(s.it[at].y - (p.y - 12)) < 30) give(s, s.p.indexOf(p), at);
+      continue;
+    }
     const g = ty(s, p.x), hole = g >= VOID_Y;
     if (hole || p.y < g - 0.5) {
       p.vy += 0.4; p.y += p.vy;
@@ -171,7 +197,9 @@ function step(s, masks) {
   if (s.ph === 0 && !s.p[s.turn].al) { s.ph = 2; s.tm = 60; return; }      // 내 차례에 떨어져 탈락
   if (s.ph === 0) {
     const p = s.p[s.turn], m = masks[s.turn] | 0;
-    if (m & (L | R) && p.vy === 0) {
+    if (m & C && !p.pc && p.jp > 0 && !p.ju && p.vy === 0 && !p.pw) { p.jp--; p.ju = 1; p.vy = -6.3; s.jc++; }      // 낙하산 점프
+    p.pc = m & C ? 1 : 0;
+    if (m & (L | R) && p.vy === 0 && !p.ju) {
       const dir = m & L ? -1 : 1; p.f = dir;
       if (p.fuel > 0 && !p.pw) {
         // 앞쪽 한 칸의 높이 차로 비탈을 본다. 가파르면 느리고 연료가 더 들고, 절벽(30 넘게)만 못 오른다.
@@ -190,14 +218,16 @@ function step(s, masks) {
       s.wc++;
     }
     p.pb = m & B ? 1 : 0;
-    if (m & A) p.pw = Math.min(100, p.pw + 1.05);
+    if (p.ju) { p.pa = 0; p.pw = 0; }      // 떠 있는 동안에는 못 쏜다
+    else if (m & A) p.pw = Math.min(100, p.pw + 1.05);
     if ((p.pa && !(m & A)) || p.pw >= 100) fire(s);
-    p.pa = m & A ? 1 : 0;
+    p.pa = m & A && !p.ju ? 1 : 0;
     if (s.ph === 0 && --s.tl <= 0) { p.pw = 0; nextTurn(s); }
   } else if (s.ph === 1) {
     for (let k = s.sh.length - 1; k >= 0; k--) {
       const b = s.sh[k];
       b.vx += s.wind * WINDK; b.vy += GRAV; b.x += b.vx; b.y += b.vy; b.age++;
+      if (b.sp && b.vy > 0 && b.age > 8) { b.sp = 0; s.sc++; for (const d of [-2, -1, 1, 2]) s.sh.push({ ...b, vx: b.vx + d * 0.5 }); }      // 역전탄: 꼭대기에서 다섯으로
       let hit = false;
       if (b.x < -40 || b.x > W + 40 || b.y > H + 40) { s.sh.splice(k, 1); continue; }
       if (b.y >= ty(s, b.x)) {
@@ -227,6 +257,7 @@ function unpack(o) {
 }
 
 // ── 봇 ──
+const JUMP = { easy: 0.12, normal: 0.35, hard: 0.5 };
 const ERR = { easy: 19, normal: 8.5, hard: 1.6 };
 
 function simShot(s, x, y, vx, vy) {
@@ -267,9 +298,22 @@ function bot(s, i, mem, level) {
     mem.walk = near && Math.random() < 0.7 ? near : null; mem.wt = 0;
     // 가끔 특수탄을 고른다 (튀는 통통탄은 조준이 달라져서 봇은 안 쓴다)
     const have = [1, 2, 3].filter((k) => p.am[k] > 0);
+    // 지난 차례에 맞았으면 가끔 낙하산 점프로 자리를 옮긴다
+    const hit = mem.hp != null && p.hp < mem.hp; mem.hp = p.hp; mem.jf = 0;
+    if (hit && p.jp > 0 && Math.random() < (JUMP[level] || JUMP.normal)) {
+      const ok = [-1, 1].filter((f) => { const x = landing(s, p, f), y = landing(s, { x: p.x + f * 2, y: p.y }, f); return x != null && y != null && Math.abs(x - p.x) > 60 && s.p.every((q) => q === p || !q.al || Math.abs(q.x - x) > 90); });
+      if (ok.length) { mem.jf = ok[(Math.random() * ok.length) | 0]; mem.walk = null; }
+    }
     mem.want = have.length && Math.random() < 0.4 ? have[(Math.random() * have.length) | 0] : 0;
+    if (p.am[BACK] > 0 && Math.random() < (level === "easy" ? 0.5 : 0.95)) mem.want = BACK;
   }
-  if (mem.wait-- > 0) return 0;
+  if (mem.wait-- > 0 || p.ju) return 0;
+  if (mem.jf) {
+    if (p.f !== mem.jf) return mem.jf > 0 ? R : L;
+    if (mem.jf && p.jp > 0) { mem.jf = 0; mem.re = 1; return C; }
+    mem.jf = 0;
+  }
+  if (mem.re) { mem.re = 0; mem.plan = solve(s, i, level); }
   if (mem.walk) {
     if (!s.it.includes(mem.walk) || p.fuel <= 3 || mem.wt++ > 160 || Math.abs(mem.walk.x - p.x) < 4) { mem.walk = null; mem.plan = solve(s, i, level); }
     else if (isVoid(s, p.x + (mem.walk.x > p.x ? 10 : -10))) { mem.walk = null; mem.plan = solve(s, i, level); }      // 구멍으로는 안 걸어간다
@@ -283,7 +327,7 @@ function bot(s, i, mem, level) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./side3d.js?v=8");
+const stage = lazy3d("./side3d.js?v=9");
 function draw(ctx, v, env) {
   const th = THEMES[v.th] || THEMES[0];
   let g3 = null;
@@ -342,6 +386,11 @@ function draw(ctx, v, env) {
     ctx.fillStyle = th.stars ? "rgba(255,255,255,.7)" : "rgba(43,45,110,.55)";
     for (let k = 0; k < 30; k++) { vx += v.wind * WINDK; vy += GRAV; x += vx; y += vy; if (k % 3 === 2) { ctx.beginPath(); ctx.arc(x, y, 3.2 - k * 0.06, 0, 7); ctx.fill(); } }
   }
+  // 낙하산 점프로 내려앉을 자리
+  if (aiming && cur.al && cur.jp > 0 && !cur.ju && cur.vy === 0 && !cur.pw && (v.turn === env.me || env.me < 0)) {
+    const lx = landing(v, cur, cur.f), x = lx == null ? cur.x + cur.f * 190 : lx, y = lx == null ? H - 24 : ty(v, lx) - 8;
+    if (Math.abs(x - cur.x) > 30) { ctx.globalAlpha = 0.7; ctx.fillStyle = ctx.strokeStyle = lx == null ? "#ff5d73" : "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 12, 10, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - 10, y - 12); ctx.lineTo(x, y); ctx.lineTo(x + 10, y - 12); ctx.stroke(); ctx.globalAlpha = 1; if (lx == null) label(ctx, "위험!", clamp(x, 40, W - 40), y - 28, 14, "#ff5d73", "#fff"); }
+  }
   // 대포
   v.p.forEach((p, i) => {
     if (!p.al) return;
@@ -353,9 +402,15 @@ function draw(ctx, v, env) {
     ctx.fillStyle = "#54609e"; ctx.beginPath(); ctx.arc(x - 12, y - 2, 5, 0, 7); ctx.arc(x, y - 2, 5, 0, 7); ctx.arc(x + 12, y - 2, 5, 0, 7); ctx.fill();
     drawMochi(ctx, x, y - 22, 15, parseLook(v.seats[i].look, i), { ang: p.f > 0 ? -0.3 : Math.PI + 0.3 });
     }
+    if (p.ju && p.vy > 0) {      // 낙하산
+      ctx.fillStyle = SEAT_DARK[i]; ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 74, 32, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "rgba(43,45,110,.6)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 32, y - 74); ctx.lineTo(x - 6, y - 24); ctx.moveTo(x + 32, y - 74); ctx.lineTo(x + 6, y - 24); ctx.moveTo(x, y - 74); ctx.lineTo(x, y - 30); ctx.stroke();
+    } else if (p.ju) { ctx.fillStyle = "rgba(255,255,255,.8)"; for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.arc(x - p.f * k * 7, y + k * 13, 11 - k * 2, 0, 7); ctx.fill(); } }
+    if (p.am[BACK] > 0) { ctx.strokeStyle = SHELLS[BACK].col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 18, 33 + Math.sin(env.t * 9) * 2.5, 0, 7); ctx.stroke(); }      // 역전탄 장전
     if (p.sd) { ctx.strokeStyle = "rgba(110,198,255,.95)"; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(x, y - 18, 27 + Math.sin(env.t * 6) * 1.5, 0, 7); ctx.stroke(); }      // 방패
     ctx.fillStyle = "rgba(43,45,110,.85)"; rr(ctx, x - 24, y - 60, 48, 9, 4); ctx.fill();
     ctx.fillStyle = p.hp > MAXHP * 0.5 ? "#7ddc7a" : p.hp > MAXHP * 0.25 ? "#ffc93c" : "#ff5d73"; rr(ctx, x - 22, y - 58, Math.max(2, 44 * p.hp / MAXHP), 5, 2.5); ctx.fill();
+    if (p.rg > 0) { ctx.fillStyle = SHELLS[BACK].col; ctx.fillRect(x - 22, y - 51, 44 * p.rg / 100, 3); }
     label(ctx, v.seats[i].name, x, y - 66, 13, i === env.me ? "#d6336c" : "#2a2440", "rgba(255,255,255,.9)");
     if (p.vy > 4) label(ctx, "으아악!", x + 34, y - 30, 16, "#ff5d73", "#fff");
     if (aiming && i === v.turn) {
@@ -410,6 +465,7 @@ function draw(ctx, v, env) {
   if (aiming) {
     const bw = 92, x0 = 14;
     SHELLS.forEach((sh, k) => {
+      if (k === BACK && !cur.am[k]) return gauge(ctx, x0 + k * (bw + 6) + 4, H - 55, bw + 10, cur.rg / 100, "역전 게이지", "", env.t, sh.col);
       const x = x0 + k * (bw + 6), on = cur.w === k, left = cur.am[k];
       ctx.globalAlpha = left === 0 ? 0.4 : 1;
       ctx.fillStyle = on ? "#2b2d6e" : "rgba(255,253,246,.92)"; ctx.strokeStyle = "#2b2d6e"; ctx.lineWidth = 2.5;
@@ -418,7 +474,9 @@ function draw(ctx, v, env) {
       label(ctx, sh.name + (left < 0 ? "" : " " + left), x + 24, H - 41, 14, on ? "#fff" : "#2b2d6e", null, "left");
       ctx.globalAlpha = 1;
     });
-    if (v.turn === env.me) label(ctx, env.touch ? "◀▶ 이동 · ▲▼ 각도 · [포탄] 바꾸기 · [발사]를 꾹 눌렀다 떼기" : "←→ 이동 · ↑↓ 각도 · Q 포탄 바꾸기 · 스페이스를 꾹 눌렀다 떼면 발사", W / 2, H - 12, 16, "#2a2440", "rgba(255,255,255,.9)");
+    ctx.globalAlpha = cur.jp > 0 ? 1 : 0.4; ctx.fillStyle = "rgba(255,253,246,.92)"; ctx.strokeStyle = "#2b2d6e"; ctx.lineWidth = 2.5; rr(ctx, W - 176, H - 62, 162, 30, 10); ctx.fill(); ctx.stroke();
+    label(ctx, "낙하산 점프 " + cur.jp + (env.touch ? "" : env.me < 0 && v.turn === 1 ? " (;)" : " (E)"), W - 95, H - 41, 14, "#2b2d6e", null); ctx.globalAlpha = 1;
+    if (v.turn === env.me) label(ctx, env.touch ? "◀▶ 이동 · ▲▼ 각도 · [포탄] 바꾸기 · [점프] · [발사]를 꾹 눌렀다 떼기" : "←→ 이동 · ↑↓ 각도 · Q 포탄 바꾸기 · E 낙하산 점프 · 스페이스를 꾹 눌렀다 떼면 발사", W / 2, H - 12, 16, "#2a2440", "rgba(255,255,255,.9)");
   }
   if (v.over) {
     const w = v.over.w;
@@ -427,8 +485,11 @@ function draw(ctx, v, env) {
 }
 
 function fx(v, m, snd, me) {
-  if (m.fc == null) Object.assign(m, { fc: v.fc, bc: v.bc, dc: v.dc, wc: v.wc, bn: v.bn, ic: v.ic | 0, tn: -1, ov: !!v.over });
+  if (m.fc == null) Object.assign(m, { fc: v.fc, bc: v.bc, dc: v.dc, wc: v.wc, bn: v.bn, ic: v.ic | 0, jc: v.jc, gc: v.gc, sc: v.sc, tn: -1, ov: !!v.over });
   if ((v.ic | 0) !== m.ic) { m.ic = v.ic | 0; snd.coin(); jingle(snd, [700, 940, 1180], 70); }
+  if (v.jc !== m.jc) { m.jc = v.jc; snd.whoosh(1.6); snd(300, 0.3, "sine", 0.12, 500); }
+  if (v.gc !== m.gc) { m.gc = v.gc; snd.sparkle(); }
+  if (v.sc !== m.sc) { m.sc = v.sc; snd.pop(); snd.sparkle(); }
   if (v.fc !== m.fc) { m.fc = v.fc; snd.thud(1.4); snd.whoosh(); }
   if (v.bc !== m.bc) { m.bc = v.bc; snd.boom(1.2); }
   if ((v.fall | 0) !== (m.fall | 0)) { m.fall = v.fall | 0; snd(900, 0.9, "triangle", 0.1, -760); }      // 떨어지는 소리
@@ -448,7 +509,7 @@ function title(v, me) {
 
 const G = {
   letGo: (s) => { const p = s.p[s.turn]; if (p) { p.pa = 0; p.pw = 0; } },
-  W, H, sendEvery: 3, action: "발사", action2: "포탄", overDelay: 220,
+  W, H, sendEvery: 3, action: "발사", action2: "포탄", action3: "점프", overDelay: 220,
   bots: { solo: 1, local: 0 },
   fill: (mode, n) => (n < 2 ? 1 : 0),
   init, step, bot, draw, fx, title, pack, unpack, dispose: () => stage.dispose(),
@@ -464,11 +525,13 @@ export const meta = {
     ["목표", "번갈아 가며 포탄을 쏴서 상대의 체력을 0으로 만들어요. 마지막까지 남으면 승리"],
     ["조작", "←→ 이동(대포 아래 파란 연료 막대만큼, 차례마다 다시 참), ↑↓ 포신 각도, 스페이스를 꾹 눌러 힘을 모았다가 떼면 발사"],
     ["포탄", "Q로 바꿔요. 기본탄(무제한), 대왕탄(크게 터짐), 세발탄(세 발이 퍼짐), 굴착탄(땅을 깊이 팜), 통통탄(두 번 튄 뒤 터짐). 특수탄은 두 발씩"],
+    ["낙하산 점프", "E를 누르면 보는 쪽으로 뛰어올라 낙하산으로 내려와요. 한 판에 두 번, 구멍도 건널 수 있어요. 하얀 표시가 내려앉을 자리, 빨간 표시는 구멍이에요"],
+    ["역전 게이지", "맞을수록 보라색 게이지가 차요. 가득 차면 역전탄을 하나 받아요. Q로 골라 쏘면 꼭대기에서 다섯으로 갈라져 쏟아져요"],
     ["아이템", "낙하산 상자가 떨어져요. 지나가며 줍거나 포탄으로 맞히면 얻어요. 회복(체력 +50), 포탄 상자(특수탄 +1), 방패(다음 피해 절반), 한 번 더(바로 한 번 더 쏘기)"],
     ["낭떠러지", "땅이 화면 바닥까지 파이면 구멍이 생겨요. 구멍 위의 대포는 떨어져 바로 탈락! 상대 발밑을 노려 보세요(굴착탄이 잘 파여요). 걸어서 구멍에 들어가도 떨어지고, 땅이 꺼져 높이 떨어지면 체력이 줄어요"],
     ["지형", "판마다 언덕·큰 산·골짜기·계단·협곡 가운데 하나가 나오고, 낮·노을·밤·눈밭으로 분위기가 바뀌어요. 차례마다 바람도 바뀌어요"],
-    ["한 키보드 2인", "1P: W·A·S·D + F, 포탄 Q / 2P: 방향키 + Enter, 포탄 마침표(.)"],
-    ["휴대폰", "방향 버튼으로 이동·각도, 포탄 버튼으로 바꾸고, 발사 버튼을 꾹 눌렀다 떼기"],
+    ["한 키보드 2인", "1P: W·A·S·D + F, 포탄 Q, 점프 E / 2P: 방향키 + Enter, 포탄 마침표(.), 점프 세미콜론(;)"],
+    ["휴대폰", "방향 버튼으로 이동·각도, 포탄 버튼으로 바꾸고, 점프 버튼으로 뛰고, 발사 버튼을 꾹 눌렀다 떼기"],
   ],
 };
 export const start = (opts) => startHostGame(G, opts);
