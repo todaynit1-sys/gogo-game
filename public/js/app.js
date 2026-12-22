@@ -1,8 +1,8 @@
 // 한판 오락실 — 로비, 방 대기실, 게임 실행
 import { SITE, GAMES } from "./config.js";
-import { unlockAudio, sound, events, BOT_NAMES } from "./games/kit.js?v=5";
-import { music } from "./music.js?v=4";
-import { BODY, FACES, HATS, PATTERNS, ACCS, SKINS, HAIR_COLORS, drawMochi, parseLook, lookStr, randomLook, cuteLook, personStyle } from "./avatar.js?v=5";
+import { unlockAudio, sound, events, BOT_NAMES, isAway, setAway, setFrozen } from "./games/kit.js?v=8";
+import { music } from "./music.js?v=7";
+import { BODY, FACES, HATS, PATTERNS, ACCS, SKINS, HAIR_COLORS, drawMochi, parseLook, lookStr, randomLook, cuteLook, personStyle } from "./avatar.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -14,7 +14,7 @@ let muted = store.get("hp_muted") === "1";
 let musicOn = store.get("hp_music") !== "0";
 const ui = sound(() => muted);      // 화면 단추 소리
 // 게임마다 어울리는 배경음악
-const THEME = { baseball: "sport", volley: "sport", soccer: "sport", dodge: "sport", bomb: "tense", land: "tense", blocks: "puzzle", chain: "puzzle", cannon: "chill", sling: "chill", pool: "chill", alkkagi: "chill", bowling: "chill", rally: "sport", yut: "yut", kart: "sport" };
+const THEME = { baseball: "sport", volley: "sport", soccer: "sport", dodge: "sport", bomb: "tense", land: "tense", blocks: "puzzle", chain: "puzzle", cannon: "chill", sling: "chill", pool: "chill", alkkagi: "chill", bowling: "chill", rally: "sport", teqball: "sport", yut: "yut", kart: "sport" };
 // 모습 저장 버전: 2 = 사람 캐릭터(2026-12). 그 전에 저장된 모습은 번호 뜻이 바뀌어 엉뚱한 조합(검은 헬멧 머리 + 안경 등)이 되므로
 // 한 번만 귀여운 조합으로 바꿔 준다(옷 색·직접 고른 색은 그대로 둔다). 별명 등 다른 저장값은 건드리지 않는다.
 const LOOK_VER = "2";
@@ -33,7 +33,7 @@ let soloMode = 0;         // 혼자·한 키보드에서 고른 경기 방식(�
 let gameId = null, sawLobby = false, overPending = false;
 
 // 게임 모듈은 고를 때 불러온다
-const VER = "?v=50";
+const VER = "?v=53";
 const mods = {};
 const loadMod = (id) => (mods[id] = mods[id] || import("./games/" + id + ".js" + VER));
 
@@ -120,6 +120,42 @@ function buildEmoBar() {
   });
 }
 
+// ── 자리 비움: 이 창을 보고 있을 때만 게임이 돈다 ──
+// 다른 창·탭으로 가거나 최소화하면 바로 소리를 끊고 화면을 덮는다. 돌아오면 셋을 세고 이어서 한다.
+// 친구와 온라인으로 하는 중이면 남의 게임까지 멈출 수 없으므로 소리와 화면만 가린다.
+let countTimer = null;
+const alone = () => !room || room.players.length < 2;
+function syncAway() {
+  const playing = !$("v-play").hidden;
+  $("awayCover").hidden = !(isAway() && playing);
+  $("awayText").textContent = alone() ? "잠깐 멈췄어요" : "온라인 게임은 계속되고 있어요";
+  if (isAway()) setFrozen(alone());
+  else if (!countTimer || !alone()) { clearInterval(countTimer); countTimer = null; $("awayCount").hidden = true; setFrozen(false); }
+}
+function goAway() {
+  if (isAway()) return;
+  clearInterval(countTimer); countTimer = null; $("awayCount").hidden = true;
+  setAway(true); music.hush(); syncAway();
+}
+function comeBack() {
+  if (!isAway() || document.hidden) return;
+  setAway(false); music.back();
+  if (game && alone() && !$("v-play").hidden && $("result").hidden) {
+    let n = 3; const el = $("awayCount");
+    el.textContent = n; el.hidden = false;
+    countTimer = setInterval(() => { if (--n > 0) el.textContent = n; else { clearInterval(countTimer); countTimer = null; syncAway(); } }, 550);
+  }
+  syncAway();
+}
+function watchAway() {
+  document.addEventListener("visibilitychange", () => { if (document.hidden) goAway(); else if (coarse() || document.hasFocus()) comeBack(); });
+  window.addEventListener("blur", () => { if (!coarse()) goAway(); });      // 휴대폰은 알림창만 내려도 blur 가 와서 화면이 꺼질 때만 본다
+  window.addEventListener("focus", comeBack);
+  window.addEventListener("pageshow", () => { if (coarse()) comeBack(); });
+  for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, comeBack, true);
+  if (coarse()) window.addEventListener("touchend", unlockAudio, { capture: true, passive: true });      // 전화·잠금 뒤에도 다음 터치에 소리가 돌아오게
+}
+
 // ── 휴대폰: 전체 화면, 회전 안내 ──
 const coarse = () => window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
 let prefPortrait = false, rotDismissed = false;
@@ -127,6 +163,7 @@ function afterStart(mod) {
   $("v-play").classList.toggle("nopad", !$("touch").children.length);
   prefPortrait = !!mod.meta.portrait;
   $("rotLock").hidden = false;
+  syncAway();
   // 이미 전체 화면이면 게임에 맞는 방향으로 다시 잠근다
   if (document.fullscreenElement && screen.orientation && screen.orientation.lock) screen.orientation.lock(prefPortrait ? "portrait" : "landscape").catch(() => {});
   updateRotTip();
@@ -213,6 +250,7 @@ const THUMBS = {
   pool: `<svg viewBox="0 0 320 180"><rect width="320" height="180" fill="#f6e6c6"/><rect x="14" y="20" width="292" height="140" rx="20" fill="#8a5a3c"/><rect x="30" y="36" width="260" height="108" rx="6" fill="#2f8f5b"/><g fill="#15122a"><circle cx="32" cy="38" r="9"/><circle cx="160" cy="34" r="8"/><circle cx="288" cy="38" r="9"/><circle cx="32" cy="142" r="9"/><circle cx="160" cy="146" r="8"/><circle cx="288" cy="142" r="9"/></g><g stroke="#2a2440" stroke-width="2"><circle cx="210" cy="90" r="9" fill="#ffc93c"/><circle cx="226" cy="81" r="9" fill="#3d6fd6"/><circle cx="226" cy="99" r="9" fill="#e8453c"/><circle cx="242" cy="72" r="9" fill="#2f9e5a"/><circle cx="242" cy="90" r="9" fill="#fffdf6"/><circle cx="242" cy="108" r="9" fill="#8a55d6"/><circle cx="96" cy="90" r="10" fill="#fffdf6"/></g><path d="M84 90H20" stroke="#e9c887" stroke-width="6" stroke-linecap="round"/></svg>`,
   yut: `<svg viewBox="0 0 320 180"><rect width="320" height="180" fill="#f7ecd4"/><rect x="24" y="16" width="148" height="148" rx="12" fill="#fffaf0" stroke="#8a5a3c" stroke-width="5"/><g fill="none" stroke="#c79a63" stroke-width="3"><rect x="40" y="32" width="116" height="116"/><path d="M156 32L40 148M40 32l116 116"/></g><g fill="#fff" stroke="#8a5a3c" stroke-width="2.5"><circle cx="156" cy="148" r="9" fill="#ffe3a3"/><circle cx="156" cy="32" r="9" fill="#ffe3a3"/><circle cx="40" cy="32" r="9" fill="#ffe3a3"/><circle cx="40" cy="148" r="9" fill="#ffe3a3"/><circle cx="98" cy="90" r="9" fill="#ffe3a3"/></g>${kid(156, 96, 13, { ...P.pink, hair: "#94603a", pig: true })}${kid(64, 51, 13, { ...P.sky, hair: "#2f2633" })}<g stroke="#8a5a3c" stroke-width="3"><rect x="196" y="40" width="20" height="96" rx="10" fill="#f6dca6" transform="rotate(-12 206 88)"/><rect x="226" y="36" width="20" height="96" rx="10" fill="#c98a4a" transform="rotate(6 236 84)"/><rect x="256" y="44" width="20" height="96" rx="10" fill="#f6dca6" transform="rotate(-4 266 92)"/><rect x="284" y="40" width="20" height="96" rx="10" fill="#f6dca6" transform="rotate(14 294 88)"/></g></svg>`,
   baseball: `<svg viewBox="0 0 320 180"><rect width="320" height="180" fill="#7cc9ff"/><rect y="40" width="320" height="34" fill="#3d4a8a"/><g fill="#ffc93c"><circle cx="20" cy="50" r="4"/><circle cx="60" cy="58" r="4"/><circle cx="100" cy="50" r="4"/><circle cx="220" cy="56" r="4"/><circle cx="270" cy="50" r="4"/></g><rect y="74" width="320" height="106" fill="#5dbb63"/><path d="M160 80L280 140L160 200L40 140Z" fill="#d9a46a"/><path d="M160 104L230 140L160 176L90 140Z" fill="#5dbb63"/>${kid(160, 94, 12, { ...P.sun, hair: "#2f2633", cap: "#e3a820" })}<g stroke="#2b2d6e" stroke-width="3"><rect x="138" y="118" width="44" height="40" rx="2" fill="none" stroke="#fff" stroke-dasharray="5 4"/></g>${kid(92, 146, 22, { ...P.pink, hair: "#5b3a29", cap: "#e56b8c", fx: 3 })}<rect x="104" y="112" width="58" height="9" rx="4.5" fill="#c98a4a" stroke="#8a5a3c" stroke-width="2.5" transform="rotate(-30 110 140)"/><circle cx="166" cy="128" r="7" fill="#fff" stroke="#e8453c" stroke-width="2"/></svg>`,
+  teqball: `<svg viewBox="0 0 320 180"><rect width="320" height="180" fill="#8ccbff"/><g fill="#d4e3f3"><rect x="8" y="40" width="40" height="66"/><rect x="66" y="58" width="34" height="48"/><rect x="226" y="34" width="36" height="72"/><rect x="276" y="56" width="40" height="50"/></g><rect y="104" width="320" height="76" fill="#2f8f83"/><path d="M0 180L44 116h232l44 64Z" fill="#e58a4e"/><path d="M104 160Q160 112 216 160" fill="none" stroke="#e9edf5" stroke-width="7"/><path d="M66 134Q160 98 254 134l0 9Q160 107 66 143Z" fill="#ffc93c" stroke="#2b2d6e" stroke-width="3"/><path d="M66 134Q160 98 254 134Q160 110 66 134Z" fill="#1f3f8f"/><rect x="157" y="92" width="6" height="26" fill="#d8f1ff" stroke="#2b2d6e" stroke-width="2"/>${kid(42, 130, 24, { ...P.pink, hair: "#5b3a29" })}${kid(278, 130, 24, { ...P.mint, hair: "#2f2633" })}<circle cx="112" cy="52" r="15" fill="#fff" stroke="#2b2d6e" stroke-width="3"/><path d="M112 44l8 6-3 9h-10l-3-9Z" fill="#2b2d6e"/><path d="M66 92Q82 66 96 58" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/></svg>`,
   rally: `<svg viewBox="0 0 320 180"><defs><linearGradient id="rs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a8fd0"/><stop offset=".6" stop-color="#ffb98a"/><stop offset="1" stop-color="#ffe2ad"/></linearGradient></defs><rect width="320" height="180" fill="url(#rs)"/><circle cx="60" cy="52" r="20" fill="#fff3cc"/><g fill="#d99a86"><rect x="0" y="52" width="34" height="50"/><rect x="96" y="40" width="30" height="62"/><rect x="150" y="58" width="40" height="44"/><rect x="214" y="34" width="34" height="68"/><rect x="270" y="56" width="50" height="46"/></g><g fill="#ffe9a8"><rect x="102" y="48" width="6" height="7"/><rect x="114" y="62" width="6" height="7"/><rect x="222" y="44" width="6" height="7"/><rect x="234" y="60" width="6" height="7"/><rect x="160" y="68" width="6" height="7"/></g><path d="M0 180L70 96h180l70 84Z" fill="#2f807b"/><path d="M40 180L96 104h128l56 76Z" fill="#4fa798"/><path d="M80 126h160l12 16H68Z" fill="#db7a4c"/><path d="M40 180L96 104h128l56 76" fill="none" stroke="#fff8ea" stroke-width="3"/><rect x="74" y="118" width="172" height="12" fill="rgba(43,45,110,.55)"/><rect x="74" y="116" width="172" height="4" fill="#fff8ea"/>${kid(160, 100, 10, { ...P.mint, hair: "#2f2633" })}${kid(150, 152, 26, { ...P.pink, hair: "#5b3a29", back: true })}<ellipse cx="186" cy="138" rx="9" ry="11" fill="none" stroke="#ff5d73" stroke-width="4"/><path d="M180 148l-8 8" stroke="#2b2d6e" stroke-width="4" stroke-linecap="round"/><circle cx="206" cy="92" r="6" fill="#e9ff45" stroke="#2b2d6e" stroke-width="2"/></svg>`,
   bowling: `<svg viewBox="0 0 320 180"><rect width="320" height="180" fill="#fff1cc"/><path d="M0 180L110 40h100L320 180Z" fill="#f0c684"/><path d="M0 180L110 40M320 180L210 40" stroke="#5a3a2a" stroke-width="7"/><g fill="#fffdf6" stroke="#2b2d6e" stroke-width="3.5"><ellipse cx="136" cy="58" rx="9" ry="15"/><ellipse cx="160" cy="58" rx="9" ry="15"/><ellipse cx="184" cy="58" rx="9" ry="15"/><ellipse cx="147" cy="74" rx="10" ry="17"/><ellipse cx="173" cy="74" rx="10" ry="17"/><ellipse cx="160" cy="92" rx="11" ry="19"/></g><g fill="none" stroke="#ff5d73" stroke-width="3.5"><path d="M152 84h16M139 67h16M165 67h16"/></g>${kid(84, 132, 30, { ...P.sky, hair: "#94603a", fx: 4 })}<path d="M128 150l8-8M136 160l10-8" stroke="#2b2d6e" stroke-width="4" stroke-linecap="round"/><circle cx="156" cy="132" r="16" fill="#ff5d73" stroke="#2b2d6e" stroke-width="4"/><circle cx="151" cy="127" r="2.6" fill="#2b2d6e"/><circle cx="159" cy="125" r="2.6" fill="#2b2d6e"/><circle cx="158" cy="133" r="2.6" fill="#2b2d6e"/></svg>`,
   land: `<svg viewBox="0 0 320 180"><rect width="320" height="180" fill="#d9f2d2"/><g stroke="#2b2d6e" stroke-width="4"><path d="M30 30h110v70H80v50H30z" fill="#ff9db5"/><path d="M200 60h90v90h-60v-40h-30z" fill="#8ecbff"/><path d="M140 66h40v54" fill="none" stroke-dasharray="8 7"/><rect x="170" y="112" width="20" height="20" fill="#ff5d73"/></g></svg>`,
@@ -295,10 +333,13 @@ async function openGame(g) {
 }
 
 // ── 오프라인(혼자·한 키보드) ──
+let startSeq = 0;      // 불러오는 중에 또 누르거나 나가면 먼저 것은 버린다
 async function playOffline(cfg) {
   offline = cfg;
   stopGame();
+  const my = ++startSeq, picked = current;
   let mod; try { mod = await loadMod(current.id); } catch { return toast("게임을 불러오지 못했어요. 새로고침해 주세요"); }
+  if (my !== startSeq || picked !== current) return;
   $("result").hidden = true;
   $("playInfo").textContent = current.name + " · " + (cfg.kind === "solo" ? "혼자 · " + { easy: "쉬움", normal: "보통", hard: "어려움" }[cfg.level] : "한 키보드 2인");
   show("play");
@@ -313,7 +354,7 @@ async function playOffline(cfg) {
 }
 
 window.__hp = () => (game && game.peek ? game.peek() : null);   // 점검용
-function stopGame() { $("howPanel").hidden = true; if (game) { game.stop(); game = null; gameId = null; } }
+function stopGame() { clearInterval(countTimer); countTimer = null; $("awayCount").hidden = true; if (!isAway()) setFrozen(false); $("howPanel").hidden = true; if (game) { game.stop(); game = null; gameId = null; } }
 
 // ── 온라인 ──
 // 내 컴퓨터에서 개발할 때는 같이 뜬 로컬 서버를 쓴다
@@ -362,6 +403,7 @@ function connect(code, { pub = false } = {}) {
 }
 
 function disconnect() {
+  startSeq++;
   leaving = true;
   clearInterval(pingTimer);
   if (ws) { try { ws.close(1000); } catch {} ws = null; }
@@ -373,6 +415,7 @@ function send(x) { if (ws && ws.readyState === 1) ws.send(typeof x === "string" 
 async function onRoom(d) {
   const before = room ? room.players.length : 0;
   room = d;
+  if (d.phase === "lobby") sawLobby = true;      // 게임을 받는 사이 시작돼도 관전으로 밀리지 않게
   if (d.phase === "lobby" && before && d.players.length > before) ui.coin();
   const g = GAMES.find((x) => x.id === d.game); if (g) current = g;
   history.replaceState(null, "", "?r=" + d.code);
@@ -380,7 +423,7 @@ async function onRoom(d) {
   if (room !== d) return;                 // 불러오는 사이에 더 새로운 방 정보가 왔다
   if (d.phase === "play") {
     if (game && gameId === d.game) {
-      game.setRoom(d);
+      game.setRoom(d); syncAway();
       if (overPending && d.host === d.you) { overPending = false; send({ t: "end" }); }   // 끝난 판의 방장을 넘겨받았다
       return;
     }
@@ -555,7 +598,7 @@ function paintRoom(t) {
 }
 function roomLoop(t) {
   requestAnimationFrame(roomLoop);
-  if (!$("v-home").hidden) paintRoom(t);
+  if (!$("v-home").hidden && !isAway()) paintRoom(t);
 }
 
 // ── 후원 ──
@@ -692,6 +735,7 @@ function init() {
   $("again").addEventListener("click", () => offline && playOffline(offline));
   $("resExit").addEventListener("click", () => { stopGame(); openGame(current); });
 
+  watchAway();
   // 방장 화면이 가려지면 게임이 멈추므로 다른 사람에게 방장을 넘긴다
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && room && room.host === room.you && room.players.length > 1) send({ t: "yield" });

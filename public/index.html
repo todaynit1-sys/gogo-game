@@ -10,12 +10,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="한판 오락실">
 <meta property="og:title" content="한판 오락실 — 가입 없이 친구랑 바로 한 판">
-<meta property="og:description" content="배구·야구·축구·포격전·윷놀이 등 16가지 게임을 설치도 가입도 없이, 링크 하나로 2~4명이 바로 즐겨요.">
+<meta property="og:description" content="배구·야구·축구·포격전·윷놀이 등 17가지 게임을 설치도 가입도 없이, 링크 하나로 2~4명이 바로 즐겨요.">
 <meta property="og:url" content="https://gogo-game.vercel.app/">
 <meta property="og:image" content="https://gogo-game.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="한판 오락실 — 동네 친구들과 16가지 게임">
+<meta property="og:image:alt" content="한판 오락실 — 동네 친구들과 17가지 게임">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/icon.png">
@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
-<link rel="stylesheet" href="/css/app.css?v=15">
+<link rel="stylesheet" href="/css/app.css?v=18">
 </head>
 <body>
 <header class="top">
@@ -191,6 +191,7 @@
           <button class="btn btn-coral" id="howClose" type="button">알겠어요</button>
         </div>
       </div>
+      <div class="awaycount" id="awayCount" aria-live="assertive" hidden></div>
       <div class="result" id="result" hidden>
         <h2 id="resTitle"></h2>
         <p class="ressub" id="resSub"></p>
@@ -201,6 +202,7 @@
       </div>
     </div>
     <div class="touch" id="touch"></div>
+    <div class="awaycover" id="awayCover" hidden><p id="awayText"></p><small>이 창을 누르면 이어서 해요</small></div>
   </section>
 </main>
 
@@ -218,6 +220,6 @@
 </div>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="/js/app.js?v=41"></script>
+<script type="module" src="/js/app.js?v=44"></script>
 </body>
 </html>

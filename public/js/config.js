@@ -19,6 +19,7 @@ export const SITE = {
 // 게임 목록. ready:false 는 "준비 중" 카드로만 보인다.
 export const GAMES = [
   { id: "kart", kind: "rt", name: "골목 카트", tag: "1~4명 · 3D · 레이싱", desc: "옥상 트랙을 세 바퀴! 드리프트 부스트와 종이 로켓으로 뒤집는 골목 카트 경주.", ready: true },
+  { id: "teqball", kind: "rt", name: "테크볼", tag: "1~2명 · 3D · 1대1", desc: "휘어진 탁자 위로 축구공을 발·무릎·가슴·머리로! 띄우고 띄워서 시저스킥.", ready: true },
   { id: "rally", kind: "rt", name: "노을 옥상 라켓", tag: "1~2명 · 3D · 1대1", desc: "해질녘 옥상 코트에서 벌이는 3D 라켓 한판. 타이밍 맞춰 '딱 좋아!' 한 방.", ready: true },
   { id: "volley", kind: "rt", name: "통통 배구", tag: "2~4명 · 1대1 / 2대2", desc: "동네 친구들의 통통 튀는 한판 배구. 강타와 슬라이딩으로 랠리를 이어 가요.", ready: true },
   { id: "bomb", kind: "rt", name: "폭탄 미로", tag: "2~4명", desc: "폭탄으로 상자를 부수고 끝까지 살아남는 사람이 승리.", ready: true },

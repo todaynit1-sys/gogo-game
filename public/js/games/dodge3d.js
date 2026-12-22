@@ -1,6 +1,6 @@
 // 골목 피구의 3D 무대
-import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, blob } from "./stage3d.js?v=4";
-import { parseLook } from "../avatar.js?v=5";
+import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, blob } from "./stage3d.js?v=7";
+import { parseLook } from "../avatar.js?v=8";
 
 const K = 1 / 44, X = (x) => (x - 480) * K, Z = (y) => (y - 287) * K;
 const FX0 = 60, FX1 = 900, FY0 = 74, FY1 = 500, MID = 480, TEAM = [0xff5d73, 0x4d9be0];

@@ -5,7 +5,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 const MAX_PLAYERS = 4;
-const GAMES = ["volley", "bomb", "land", "blocks", "chain", "cannon", "soccer", "sling", "alkkagi", "dodge", "pool", "yut", "baseball", "bowling", "rally", "kart"];
+const GAMES = ["volley", "bomb", "land", "blocks", "chain", "cannon", "soccer", "sling", "alkkagi", "dodge", "pool", "yut", "baseball", "bowling", "rally", "kart", "teqball"];
 const CODE_RE = /^[A-Z]{4}$/;
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // 헷갈리는 I, O 제외
 
@@ -189,7 +189,7 @@ export class Room extends DurableObject {
     if (d.t === "set") {
       if (this.meta.phase !== "lobby") return;
       if (GAMES.includes(d.game) && d.game !== this.meta.game) { this.meta.game = d.game; this.meta.mode = 0; }
-      if (Number.isInteger(d.mode) && d.mode >= 0 && d.mode <= 9) this.meta.mode = d.mode;
+      if (Number.isInteger(d.mode) && d.mode >= 0 && d.mode <= 20) this.meta.mode = d.mode;
       if (typeof d.pub === "boolean") this.meta.pub = d.pub;
     } else if (d.t === "start") {
       this.meta.phase = "play";

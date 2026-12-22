@@ -2,8 +2,8 @@
 // kart.js 가 필요할 때만 불러온다. render(보기, env, 트랙, 카트 자세, 물건 자세, 따라갈 카트) → { cv, tags }
 // 반복되는 것(벽·관중·고깔·덤불·상자·웅덩이)은 모양·재질을 하나만 만들어 나눠 쓰고, 많은 것은 InstancedMesh 로 한 번에 그린다.
 
-import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, canvasTex, kit, LW, LH } from "./stage3d.js?v=4";
-import { parseLook } from "../avatar.js?v=5";
+import { THREE, createStage, makeMochi, poseMochi, mat, basic, box, mesh, canvasTex, kit, LW, LH } from "./stage3d.js?v=7";
+import { parseLook } from "../avatar.js?v=8";
 
 const KART_COL = [0xff5d73, 0x4d9be0, 0xffa91e, 0x2fae74];      // kart.js 의 KART_COL 과 같게
 const START = 200;                                                 // kart.js 의 START 와 같게

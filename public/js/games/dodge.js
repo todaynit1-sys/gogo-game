@@ -2,9 +2,9 @@
 // 날아오는 공을 제때 잡으면 던진 사람 하트가 준다. 상대 팀을 모두 탈락시키면 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=6";
-import { drawMochi, parseLook } from "../avatar.js?v=5";
-import { rr, label, jingle } from "./kit.js?v=5";
+import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=9";
+import { drawMochi, parseLook } from "../avatar.js?v=8";
+import { rr, label, jingle } from "./kit.js?v=8";
 
 const W = 960, H = 540, FX0 = 60, FX1 = 900, FY0 = 74, FY1 = 500, MID = 480, CY = (FY0 + FY1) / 2;
 const PR = 20, BR = 11, START = 100, TIME = 150 * 60, SPEED = 12.5, LIVE_MIN = 5, HOLD_MAX = 300, CATCH_WIN = 14;
@@ -227,7 +227,7 @@ function heart(ctx, x, y, s, fill) {
   ctx.bezierCurveTo(x + s * 0.6, y - s * 1.2, x + s * 1.5, y - s * 0.2, x, y + s * 0.9); ctx.fill();
 }
 
-const stage = lazy3d("./dodge3d.js?v=5");
+const stage = lazy3d("./dodge3d.js?v=8");
 function draw(ctx, v, env) {
   const c = COURTS[v.th | 0] || COURTS[0];
   let d3 = null;

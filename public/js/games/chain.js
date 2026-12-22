@@ -1,8 +1,8 @@
 // 연쇄 팡 — 색 젤리 두 개가 짝으로 떨어진다. 같은 색 넷을 이으면 터지고,
 // 터진 뒤 떨어진 젤리가 또 터지면(연쇄) 상대에게 돌멩이가 쏟아진다.
 
-import { startVersus } from "./versus.js?v=6";
-import { label } from "./kit.js?v=5";
+import { startVersus } from "./versus.js?v=9";
+import { label } from "./kit.js?v=8";
 
 const COLS = 7, ROWS = 12, HID = 2, TR = ROWS + HID, SPAWN_X = 3;
 const OFF = [[0, -1], [1, 0], [0, 1], [-1, 0]];       // 짝꿍 위치: 위, 오른쪽, 아래, 왼쪽

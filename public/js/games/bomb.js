@@ -1,9 +1,9 @@
 // 폭탄 미로 — 미로에서 폭탄을 놓아 상자를 부수고, 끝까지 살아남으면 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A } from "./hostgame.js?v=6";
-import { drawMochi, parseLook } from "../avatar.js?v=5";
-import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=5";
+import { startHostGame, L, R, U, D, A } from "./hostgame.js?v=9";
+import { drawMochi, parseLook } from "../avatar.js?v=8";
+import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=8";
 
 const GW = 15, GH = 11, CELL = 44, OX = 150, OY = 50, W = 960, H = 540;
 const SPAWN = [[1, 1], [13, 9], [13, 1], [1, 9]];
@@ -152,7 +152,7 @@ function step(s, masks) {
   // 시간이 지나면 벽이 바깥부터 좁혀 온다
   if (s.tick >= SHRINK_AT && (s.tick - SHRINK_AT) % SHRINK_EVERY === 0) {
     const k = (s.tick - SHRINK_AT) / SHRINK_EVERY;
-    if (k < SHRINK_MAX) {
+    if (k < ORDER.length) {      // 끝까지 좁혀 와서 판이 꼭 끝난다
       const c = ORDER[k];
       if (s.g[c] !== "1") {
         s.g = setc(s.g, c, "1");
@@ -284,7 +284,7 @@ function drawItem(ctx, ch, x, y) {
   else { ctx.fillStyle = "#ffc93c"; ctx.strokeStyle = "#d99a12"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 3, y - 11); ctx.lineTo(x - 7, y + 2); ctx.lineTo(x - 1, y + 2); ctx.lineTo(x - 3, y + 11); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x + 1, y - 2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
 }
 
-const stage = lazy3d("./bomb3d.js?v=4");
+const stage = lazy3d("./bomb3d.js?v=7");
 function draw(ctx, v, env) {
   const th = THEMES[v.th | 0] || THEMES[0];
   ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);

@@ -1,6 +1,6 @@
 // 배경음악 — 오락실을 위해 새로 지은 짧은 곡들을 브라우저 안에서 칩튠 소리로 합성해 돌린다(음악 파일 없음).
 // 곡 표기: 한 칸 = 8분음표. "C5" 음, "." 쉼, "-" 앞 음 늘이기, "|" 마디 구분(무시). 드럼: k 북, s 스네어, h 하이햇, t 장구 궁편, c 장구 채편.
-import { audio, noiseBuffer } from "./games/kit.js?v=5";
+import { audio, noiseBuffer, isAway } from "./games/kit.js?v=8";
 
 const SONGS = {
   // 내 방·로비: 포근하게
@@ -61,13 +61,14 @@ function parse(str) {
 }
 for (const k in SONGS) { const s = SONGS[k]; s.mel = parse(s.melody); s.bas = parse(s.bassline); s.len = s.mel.length; s.drum = s.drums.split(/\s+/); }
 
-let on = true, unlocked = false, wanted = null, cur = null, bus = null, timer = 0, nextT = 0, step = 0, hurry = false;
+let on = true, unlocked = false, wanted = null, cur = null, bus = null, timer = 0, nextT = 0, step = 0, hurry = false, resting = false;
 // 박자 맞추개: 작업 스레드 타이머가 화면 타이머보다 덜 늦어진다(없으면 보통 타이머)
 let worker = null;
 function startTicker() {
   stopTicker();
   try {
-    worker = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),25)"], { type: "text/javascript" })));
+    const url = URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),25)"], { type: "text/javascript" }));
+    worker = new Worker(url); URL.revokeObjectURL(url);
     worker.onmessage = schedule;
   } catch { timer = setInterval(schedule, 25); }
 }
@@ -133,13 +134,15 @@ function fadeOut(sec) {
 
 export const music = {
   // 이 곡을 틀고 싶다(소리를 켤 수 있을 때 튼다). 같은 곡이면 그대로 둔다
-  play(name) { wanted = name; if (!on || !unlocked || document.hidden) return; if (cur && cur.name === name) return; try { start(name); } catch {} },
+  play(name) { wanted = name; resting = false; if (!on || !unlocked || isAway()) return; if (cur && cur.name === name) return; try { start(name); } catch {} },
   stop(sec = 0.6) { wanted = null; fadeOut(sec); },
   // 판이 끝나면 잠깐 멈춘다(다시 play 하면 이어서)
-  pause(sec = 0.5) { fadeOut(sec); },
+  pause(sec = 0.5) { resting = true; fadeOut(sec); },
+  // 창을 벗어나면 바로 끊고, 돌아오면 이어서 튼다
+  hush() { if (bus) { try { bus.disconnect(); } catch {} } bus = null; cur = null; stopTicker(); },
+  back() { if (wanted && !resting) this.play(wanted); },
   unlock() { unlocked = true; if (wanted) this.play(wanted); },
   setOn(v) { on = v; if (!v) fadeOut(0.3); else if (wanted) this.play(wanted); },
   isOn: () => on,
   hurry(v) { hurry = !!v; },
 };
-document.addEventListener("visibilitychange", () => { if (document.hidden) fadeOut(0.2); else if (wanted && on && unlocked) music.play(wanted); });

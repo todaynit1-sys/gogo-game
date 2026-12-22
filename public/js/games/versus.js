@@ -11,8 +11,8 @@
 //   bot(판, mem, level, dt)
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { sound, jingle, makeLoop, fit, keyboard, touchPad, rr, label, BOT_NAMES, emit } from "./kit.js?v=5";
-import { drawMochi, parseLook } from "../avatar.js?v=5";
+import { sound, jingle, makeLoop, fit, keyboard, touchPad, rr, label, BOT_NAMES, emit } from "./kit.js?v=8";
+import { drawMochi, parseLook } from "../avatar.js?v=8";
 
 const K_SOLO = { ArrowLeft: "L", KeyA: "L", ArrowRight: "R", KeyD: "R", ArrowDown: "D", KeyS: "D", ArrowUp: "rot", KeyW: "rot", KeyX: "rot", KeyZ: "rot2", Space: "drop", Enter: "drop", KeyC: "hold", ShiftLeft: "hold" };
 const K_P1 = { KeyA: "L", KeyD: "R", KeyS: "D", KeyW: "rot", KeyG: "rot2", KeyF: "drop", KeyQ: "hold" };
@@ -141,7 +141,8 @@ export function startVersus(G, opts) {
           for (const s of seats) if (s.board) net({ t: "s", d: G.encode(G.view(s.board)), p: s.board.pending }, s);
         }
       }
-      if (!opts.late && seats.length >= 2) {
+      // 온라인에서는 방장 한 사람만 승패를 정한다(거의 동시에 탈락했을 때 둘 다 진 것으로 나오지 않게)
+      if ((kind !== "online" || room.host === room.you) && (opts.late ? t > 3 : seats.length >= 2)) {
         const alive = seats.filter((s) => s.alive);
         if (alive.length <= 1) { const w = alive.length ? alive[0].slot : -1; setOver(w); net({ t: "o", w }); }
       }
@@ -150,14 +151,14 @@ export function startVersus(G, opts) {
       if (overT > 4 && !overSent) {
         overSent = true;
         const f = focus(), wn = bySlot(winner);
-        const title = kind === "local" || !f || !f.board ? `${wn ? wn.name : "무승부"} 승리! 한 판 더?` : winner === f.slot ? "이겼어요! 한 판 더?" : "아쉬워요. 한 판 더?";
+        const title = kind === "local" || !f || !f.board ? (wn ? `${wn.name} 승리!` : "무승부!") + " 한 판 더?" : winner === f.slot ? "이겼어요! 한 판 더?" : "아쉬워요. 한 판 더?";
         opts.onOver({ title });
       }
     }
   }
 
   // ── 그리기 ──
-  const stage = lazy3d("./side3d.js?v=5");      // 판 뒤에 까는 3D 옥상 배경 (가로 화면에서만)
+  const stage = lazy3d("./side3d.js?v=8");      // 판 뒤에 까는 3D 옥상 배경 (가로 화면에서만)
   let bg3 = false;
   function layout() {
     const f = focus();
@@ -254,7 +255,7 @@ export function startVersus(G, opts) {
     if (kind === "online" && !seats.some((s) => s.kind === "me")) label(ctx, "관전 중 — 다음 판에 참가해요", W / 2, 30, 20, "#2b2d6e");
     else if (phase === "over") {
       const f = focus(), wn = bySlot(winner);
-      const msg = kind === "local" || !f || !f.board ? `${wn ? wn.name : "무승부"} 승리!` : winner === f.slot ? "이겼다!" : "아쉽다, 졌어요";
+      const msg = kind === "local" || !f || !f.board ? (wn ? `${wn.name} 승리!` : "무승부!") : winner === f.slot ? "이겼다!" : "아쉽다, 졌어요";
       label(ctx, msg, W / 2, 46, 40, "#ff5d73", "#fff");
     }
   }
@@ -278,7 +279,7 @@ export function startVersus(G, opts) {
         if (s.kind === "remote") { try { s.view = G.decode(d.d); s.pending = d.p | 0; } catch {} }
       } else if (d.t === "a") {
         const target = bySlot(d.to);
-        if (target && target.board && target.alive && d.n > 0 && d.n < 200) { G.attackIn(target.board, d.n | 0); target.hit = 0.45; }
+        if (target && target.board && target.alive && d.n > 0) { G.attackIn(target.board, Math.min(199, d.n | 0)); target.hit = 0.45; }
       } else if (d.t === "d") {
         const s = bySlot(slot); if (s && s.kind === "remote") s.alive = false;
       } else if (d.t === "o") setOver(d.w);

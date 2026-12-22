@@ -2,9 +2,9 @@
 // 세 판 동안 점수를 가장 많이 낸 사람이 승리.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=6";
-import { drawMochi, parseLook } from "../avatar.js?v=5";
-import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=5";
+import { startHostGame, L, R, U, D, A, P } from "./hostgame.js?v=9";
+import { drawMochi, parseLook } from "../avatar.js?v=8";
+import { rr, label, jingle, SEAT_DARK } from "./kit.js?v=8";
 
 const W = 960, H = 540, GY = 470, SX = 150, SY = 372, CS = 34, NCc = 10, NR = 9, X0 = 560, BRD = 14;
 const GRAV = 0.16, START = 100, TURN = 25 * 60, ROUNDS = 3, SHOTS = 3, MAXPULL = 110, VK = 13.5 / MAXPULL;
@@ -176,7 +176,7 @@ function step(s, masks, aims) {
     if (m & A && !p.pa && p.ax > 4) go = true;
     p.pa = m & A ? 1 : 0;
     if (go) launch(s, p.ax, p.ay);
-    else if (--s.tl <= 0) { p.sh--; s.ph = 2; s.tm = 20; }
+    else if (--s.tl <= 0) { p.pp = 0; p.pa = 0; p.sh--; s.ph = 2; s.tm = 20; }
   } else if (s.ph === 1) {
     // 불꽃 박치기는 날아가는 중에 버튼을 새로 누르면 그 자리에서 터진다
     const b = s.shot, dn = (masks[b.o] | 0) & (A | P) ? 1 : 0;
@@ -240,7 +240,7 @@ function drawCell(ctx, ch, x, y, t) {
   }
 }
 
-const stage = lazy3d("./side3d.js?v=5");
+const stage = lazy3d("./side3d.js?v=8");
 const CELL3 = { w: "#e0ab68", s: "#a3a8c8", d: "#8d92b4", g: "#aee1ff" }, GOBLIN = { ...parseLook("", 0), hex: "9b78e6" };
 function draw(ctx, v, env) {
   const sk = SKIES[v.th | 0] || SKIES[0];
@@ -369,6 +369,7 @@ function title(v, me) {
 }
 
 const G = {
+  letGo: (s) => { const p = s.p[s.turn]; if (p) { p.pp = 0; p.pa = 0; } },      // 창을 벗어나면 당기던 것을 없던 일로
   W, H, sendEvery: 2, action: null, overDelay: 220, pointer: true, noPad: true,
   bots: { solo: 1, local: 0 },
   fill: (mode, n) => (n < 2 ? 1 : 0),

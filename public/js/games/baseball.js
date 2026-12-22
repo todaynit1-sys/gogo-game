@@ -3,9 +3,9 @@
 // 타자: 방망이 위치를 맞추고 공이 들어오는 순간 휘두른다. 맞은 결과(안타·홈런·아웃)와 주자 진루는 저절로 계산된다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=6";
-import { drawMochi, parseLook } from "../avatar.js?v=5";
-import { rr, label, jingle, SEAT_DARK, SEAT_TINT } from "./kit.js?v=5";
+import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=9";
+import { drawMochi, parseLook } from "../avatar.js?v=8";
+import { rr, label, jingle, SEAT_DARK, SEAT_TINT } from "./kit.js?v=8";
 
 const W = 960, H = 540, START = 100, AIM_T = 9 * 60;
 const PX = 310, ZX0 = 262, ZX1 = 358, ZY0 = 300, ZY1 = 420, REL = [310, 176];
@@ -209,6 +209,7 @@ function bot(s, i, mem, level) {
       if (Math.random() < cfg.zone) { mem.tx = ZX0 + 8 + Math.random() * (ZX1 - ZX0 - 16); mem.ty = ZY0 + 8 + Math.random() * (ZY1 - ZY0 - 16); }
       else { const side = Math.random(); mem.tx = side < 0.5 ? (Math.random() < 0.5 ? ZX0 - 18 - Math.random() * 30 : ZX1 + 18 + Math.random() * 30) : ZX0 + Math.random() * (ZX1 - ZX0); mem.ty = side >= 0.5 ? (Math.random() < 0.5 ? ZY0 - 16 - Math.random() * 26 : ZY1 + 16 + Math.random() * 26) : ZY0 + Math.random() * (ZY1 - ZY0); }
     }
+    mem.ty = Math.max(TY0, Math.min(TY1, mem.ty)); mem.tx = Math.max(TX0, Math.min(TX1, mem.tx));
     if (mem.cycles > 0) { if (s.tick % 6 === 0) { mem.cycles--; return B; } return 0; }
     if (mem.tx > s.tg.x + 3) m |= R; else if (mem.tx < s.tg.x - 3) m |= L;
     if (mem.ty > s.tg.y + 3) m |= D; else if (mem.ty < s.tg.y - 3) m |= U;
@@ -253,7 +254,7 @@ function drawBall(ctx, x, y, r) {
   if (r > 5) { ctx.strokeStyle = "#e8453c"; ctx.lineWidth = Math.max(1, r * 0.14); ctx.beginPath(); ctx.arc(x - r * 0.9, y, r * 0.75, -0.9, 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(x + r * 0.9, y, r * 0.75, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke(); }
 }
 
-const stage = lazy3d("./baseball3d.js?v=6");
+const stage = lazy3d("./baseball3d.js?v=9");
 function drawPitchView(ctx, v, env) {
   const st = STADIUMS[v.th | 0] || STADIUMS[0], bi = v.top ? 0 : 1, pi = 1 - bi;
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 620, H); ctx.clip();

@@ -2,7 +2,7 @@
 // 각 게임의 *3d.js 가 불러 쓴다. (게임 규칙 파일은 이 파일을 직접 불러오지 않는다)
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { bodyColors, personStyle } from "../avatar.js?v=5";
+import { bodyColors, personStyle } from "../avatar.js?v=8";
 export { THREE };
 
 // 블렌더로 만든 모델 묶음 (tools/blender/make_kit.py → public/models/kit.glb). 못 불러오면 예전처럼 코드로 만든 모양을 쓴다.

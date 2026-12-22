@@ -1,8 +1,8 @@
 // 골목 축구의 3D 무대
 // 공은 높이(z)를 가진다: 2D 좌표 (x, y, z) → 3D (X(x), 0.34 + z·K, Z(y)).
 // 카메라는 고정(조작이 화면 기준이라서)이고, 공 쪽으로 살짝 따라가고 골이 나면 골대 쪽으로 당겨 본다.
-import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=4";
-import { parseLook } from "../avatar.js?v=5";
+import { THREE, createStage, makeMochi, addMochi, removeMochi, moveMochi, poseMochi, mat, basic, box, mesh, canvasTex, blob } from "./stage3d.js?v=7";
+import { parseLook } from "../avatar.js?v=8";
 
 const K = 1 / 44, X = (x) => (x - 480) * K, Z = (y) => (y - 280) * K;      // 2D 좌표 → 3D
 const FX0 = 48, FX1 = 912, FY0 = 58, FY1 = 502, GY0 = 205, GY1 = 355, TEAM = [0xff5d73, 0x4d9be0], TEAM_CSS = ["#ff5d73", "#4d9be0"];

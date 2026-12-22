@@ -266,3 +266,10 @@ input[type="text"], input:not([type]) { width: 100%; min-height: 44px; border: 2
 @keyframes rotwiggle { 0%, 20% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @keyframes rotwiggle2 { 0%, 20% { transform: rotate(-90deg); } 55%, 85% { transform: rotate(0); } 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { .rotcard svg { animation: none; } }
+
+/* 창을 벗어났을 때: 화면을 통째로 덮는 빈 종이와, 돌아왔을 때 셋 세기 */
+.awaycover { position: fixed; inset: 0; z-index: 90; background: #fff; color: #8a8a94; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-family: 'Malgun Gothic', sans-serif; font-size: 15px; cursor: pointer; }
+.awaycover p { margin: 0; }
+.awaycover small { font-size: 13px; color: #b4b4bd; }
+.awaycount { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; font-size: clamp(80px, 18vmin, 170px); color: #ffd66b; -webkit-text-stroke: 10px #2b2d6e; paint-order: stroke fill; background: rgba(43, 45, 110, .28); pointer-events: none; }
+.awaycover[hidden], .awaycount[hidden] { display: none; }

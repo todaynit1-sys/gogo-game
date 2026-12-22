@@ -2,11 +2,11 @@
 // 게임 계산은 "방장" 한 명의 브라우저가 맡고, 나머지는 결과를 받아 그린다.
 // 혼자 하기·한 키보드 2인은 서버 없이 돌아간다.
 
-import { drawMochi as paintMochi, parseLook } from "../avatar.js?v=5";
-import { sound, jingle, makeLoop, fit, keyboard, touchPad, rr, BOT_NAMES, SEAT_DARK, emit } from "./kit.js?v=5";
+import { drawMochi as paintMochi, parseLook } from "../avatar.js?v=8";
+import { sound, jingle, makeLoop, fit, keyboard, touchPad, rr, BOT_NAMES, SEAT_DARK, emit } from "./kit.js?v=8";
 
 import { lazy3d } from "./lazy3d.js?v=1";
-const stage = lazy3d("./volley3d.js?v=5");
+const stage = lazy3d("./volley3d.js?v=8");
 
 const W = 960, H = 540, GROUND = 470, NET_X = 480, NET_HW = 7, NET_TOP = GROUND - 165;
 const PR = 40, BR = 24, DT = 1 / 60;
@@ -154,6 +154,7 @@ function step(s, masks) {
       const out = b.vx * nx + b.vy * ny;
       if (out < 560) { b.vx += (560 - out) * nx; b.vy += (560 - out) * ny; }
       b.vx += p.vx * 0.25;
+      if (Math.abs(b.vx) < 30) b.vx = (Math.random() < 0.5 ? -1 : 1) * 60;      // 가만히 선 사람 머리 위에서 끝없이 튀지 않게
       if (s.tick - s.lh > 6) { s.h++; s.lh = s.tick; }
     }
     const sp = Math.hypot(b.vx, b.vy);
@@ -174,6 +175,7 @@ function step(s, masks) {
 function encode(s) {
   const a = [s.tick, s.mode, s.ph, s.tm, s.sv, s.sc[0], s.sc[1], s.win, s.h, s.k, Math.round(s.b.x), Math.round(s.b.y), Math.round(s.b.vx), Math.round(s.b.vy), s.sl, s.th | 0];
   for (const p of s.p) a.push(Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), p.sm, p.dv, p.rc);
+  a.push(s.seat || "");
   return "s" + JSON.stringify(a);
 }
 
@@ -183,6 +185,7 @@ function decode(str) {
   for (let i = 0, j = 16; i < s.mode; i++, j += 7) {
     s.p.push({ x: a[j], y: a[j + 1], vx: a[j + 2], vy: a[j + 3], sm: a[j + 4], dv: a[j + 5], rc: a[j + 6], dd: a[j + 2] < 0 ? -1 : 1, fd: a[j + 2] < 0 ? -1 : 1, pa: 0, team: i % 2 });
   }
+  s.seat = typeof a[16 + s.mode * 7] === "string" ? a[16 + s.mode * 7] : "";
   return s;
 }
 
@@ -261,22 +264,30 @@ export function start(opts) {
   const clouds = [0, 1, 2, 3].map((i) => ({ x: i * 270 + 40, y: 50 + (i % 2) * 46, s: 0.8 + (i % 3) * 0.25 }));
 
   const iAmHost = () => kind !== "online" || (room && room.host === room.you);
+  // 자리표: 선수 i 가 방의 몇 번 자리 사람인지. 중간에 누가 나가 번호가 비어 있어도 앞에서부터 채워 앉힌다
+  let slots = kind !== "online" ? [0, 1, 2, 3] : opts.late && !(room.host === room.you) ? [] : room.players.map((p) => p.slot).sort((a, b) => a - b).slice(0, startMode);
+  const reseat = () => {      // 방장: 새로 온 사람을 봇이 맡던 빈자리에 앉힌다
+    for (const p of room.players) {
+      if (slots.includes(p.slot)) continue;
+      for (let i = 0; i < modeNow(); i++) if (slots[i] == null || !room.players.some((q) => q.slot === slots[i])) { slots[i] = p.slot; break; }
+    }
+  };
   const mySlot = () => {
     if (kind !== "online") return 0;
     const me = room && room.players.find((p) => p.id === room.you);
-    return me ? me.slot : -1;
+    return me ? slots.indexOf(me.slot) : -1;
   };
   const modeNow = () => (sim || snap || { mode: startMode }).mode;
 
   function slotName(i) {
     if (kind === "solo") return i === 0 ? opts.myName : BOT_NAMES[i];
     if (kind === "local") return i === 0 ? "1P" : i === 1 ? "2P" : BOT_NAMES[i];
-    const pl = room.players.find((p) => p.slot === i);
+    const pl = room.players.find((p) => p.slot === slots[i]);
     return pl ? pl.name : BOT_NAMES[i];
   }
   function slotLook(i) {
     if (kind !== "online") return i === 0 && opts.look ? opts.look : parseLook("", i);
-    const pl = room.players.find((p) => p.slot === i);
+    const pl = room.players.find((p) => p.slot === slots[i]);
     return parseLook(pl && pl.look, i);
   }
 
@@ -299,10 +310,10 @@ export function start(opts) {
       if (kind === "solo") out.push(i === 0 ? myMask() : botMask(s, i, botMem[i], SKILL[opts.level] || SKILL.normal));
       else if (kind === "local") out.push(i === 0 ? kbMask(P1) : i === 1 ? kbMask(P2) : botMask(s, i, botMem[i], SKILL.normal));
       else {
-        const pl = room.players.find((p) => p.slot === i);
+        const pl = room.players.find((p) => p.slot === slots[i]);
         if (!pl) out.push(botMask(s, i, botMem[i], SKILL.normal));
         else if (pl.id === room.you) out.push(myMask());
-        else out.push(remote[i]);
+        else out.push(remote[slots[i]]);
       }
     }
     return out;
@@ -312,7 +323,7 @@ export function start(opts) {
     if (iAmHost()) {
       if (!sim) sim = snap ? snap : newState(startMode);
       step(sim, masksFor(sim));
-      if (kind === "online" && sim.tick % 2 === 0) opts.send(encode(sim));
+      if (kind === "online" && sim.tick % 2 === 0) { sim.seat = slots.join(""); opts.send(encode(sim)); }
       view = sim;
       if (sim.ph === 3 && sim.tm > 230 && !overSent) { overSent = true; finish(sim.win); }
     } else {
@@ -517,13 +528,13 @@ export function start(opts) {
       ctx.fillStyle = "#ff5d73"; ctx.fillText(msg, W / 2, 210);
       if (sub) { ctx.font = "700 34px Jua, sans-serif"; ctx.lineWidth = 8; ctx.strokeText(sub, W / 2, 258); ctx.fillStyle = "#4a3b33"; ctx.fillText(sub, W / 2, 258); }
     }
-    if (s.tick < 720 && s.ph !== 3 && !(kind === "online" && me >= s.mode)) {
+    if (s.tick < 720 && s.ph !== 3 && !(kind === "online" && (me < 0 || me >= s.mode))) {
       ctx.font = "700 17px Jua, sans-serif"; ctx.textAlign = "center";
       const tip = touchy ? "강타 버튼: 점프 중엔 강타 · 땅에서는 슬라이딩" : kind === "local" ? "1P F · 2P Enter: 점프 중엔 강타 · 땅에서는 슬라이딩" : "스페이스: 점프 중엔 강타 · 땅에서는 슬라이딩";
       ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.strokeText(tip, W / 2, H - 20);
       ctx.fillStyle = "#4a3b33"; ctx.fillText(tip, W / 2, H - 20);
     }
-    if (kind === "online" && me >= s.mode) {
+    if (kind === "online" && (me < 0 || me >= s.mode)) {
       ctx.font = "700 18px Jua, sans-serif"; ctx.fillStyle = "#4a3b33"; ctx.fillText("관전 중 — 다음 판에 참가해요", W / 2, H - 22);
     }
   }
@@ -533,7 +544,7 @@ export function start(opts) {
   return {
     // 서버에서 온 게임 메시지
     onNet(msg) {
-      if (msg[0] === "s") { if (!iAmHost()) { try { snap = decode(msg); } catch {} } }
+      if (msg[0] === "s") { if (!iAmHost()) { try { snap = decode(msg); if (snap.seat) slots = snap.seat.split("").map(Number); } catch {} } }
       else if (msg[0] === "i") { const slot = +msg[1]; if (slot >= 0 && slot < 4) remote[slot] = parseInt(msg.slice(2), 10) & 31; }
     },
     // 방 정보가 바뀜 (누가 나가거나, 내가 방장이 됨)
@@ -541,6 +552,7 @@ export function start(opts) {
       const wasHost = iAmHost();
       room = r;
       if (!wasHost && iAmHost() && snap) { sim = snap; view = sim; }
+      if (kind === "online" && iAmHost()) reseat();
       lastSentMask = -1;
     },
     stop() { stopLoop(); kb.stop(); pad.stop(); stage.dispose(); if (hurrySaid) emit("hurry", false); },

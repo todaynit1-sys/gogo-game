@@ -1,10 +1,15 @@
 // 게임들이 함께 쓰는 작은 도구 모음: 소리, 진행 루프, 화면 맞춤, 키보드, 터치 버튼
 
 let actx = null, nbuf = null;
+// ── 자리 비움 ── 창을 벗어나면(다른 창·탭으로 가거나 최소화) 소리를 끊고, 혼자 하는 게임은 진행도 멈춘다. app.js 가 켜고 끈다.
+let away = false, frozen = false;
+export const isAway = () => away, isFrozen = () => frozen;
+export function setAway(v) { away = !!v; if (actx) { try { if (away) actx.suspend(); else actx.resume(); } catch {} } emit("away", away); }
+export function setFrozen(v) { v = !!v; if (v !== frozen) { frozen = v; emit("freeze", v); } }
 // 효과음과 배경음악이 함께 쓰는 소리 장치
 export function audio() {
   actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-  if (actx.state === "suspended") actx.resume();
+  if (actx.state !== "running" && !away) { const r = actx.resume(); if (r && r.catch) r.catch(() => {}); }      // 아이폰은 전화 뒤 "interrupted" 가 된다
   return actx;
 }
 export function noiseBuffer() {
@@ -46,7 +51,7 @@ export const emit = (name, detail) => { try { events.dispatchEvent(new CustomEve
 
 // 음소거를 따르는 소리 함수. 자주 쓰는 소리는 이름으로 부른다: snd.boom(), snd.thud() …
 export const sound = (isMuted) => {
-  const on = () => !(isMuted && isMuted());
+  const on = () => !away && !(isMuted && isMuted());
   const f = (...a) => { if (on()) beep(...a); };
   const add = (name, fn) => { f[name] = (...a) => { if (on()) fn(...a); }; };
   add("noise", noise);
@@ -70,17 +75,26 @@ export function makeLoop(tick, draw, dt = 1 / 60) {
   let running = true, last = performance.now(), acc = 0;
   const pump = () => {
     const now = performance.now();
+    if (frozen) { last = now; acc = 0; return; }
     acc += Math.min(0.25, (now - last) / 1000); last = now;
     while (acc >= dt) { tick(dt); acc -= dt; }
   };
-  const frame = () => { if (!running) return; pump(); draw(); requestAnimationFrame(frame); };
+  const frame = () => { if (!running) return; pump(); if (!away) draw(); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
   let w = null;
-  try {
-    w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),16)"], { type: "text/javascript" })));
-    w.onmessage = () => { if (running) pump(); };
-  } catch {}
-  return () => { running = false; if (w) w.terminate(); };
+  const wake = () => {
+    if (w || frozen || !running) return;
+    try {
+      const url = URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),16)"], { type: "text/javascript" }));
+      w = new Worker(url); URL.revokeObjectURL(url);
+      w.onmessage = () => { if (running) pump(); };
+    } catch {}
+  };
+  const rest = () => { if (w) { w.terminate(); w = null; } };
+  const onFreeze = () => { last = performance.now(); acc = 0; if (frozen) rest(); else wake(); };      // 멈춘 동안에는 컴퓨터도 쉬게 한다
+  events.addEventListener("freeze", onFreeze);
+  wake();
+  return () => { running = false; rest(); events.removeEventListener("freeze", onFreeze); };
 }
 
 // 캔버스 해상도를 화면 크기에 맞추고, 논리 좌표(W×H)로 그릴 수 있게 한다
@@ -102,10 +116,10 @@ export function keyboard(codes) {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (!codes.has(e.code)) return;
     e.preventDefault();
-    if (!down.has(e.code)) { down.add(e.code); press.push(e.code); order.push(e.code); }
+    if (!down.has(e.code)) { down.add(e.code); if (!frozen) press.push(e.code); order.push(e.code); }
   };
   const ku = (e) => { if (!codes.has(e.code)) return; down.delete(e.code); const i = order.indexOf(e.code); if (i >= 0) order.splice(i, 1); };
-  const bl = () => { down.clear(); order.length = 0; };
+  const bl = () => { down.clear(); order.length = 0; press.length = 0; };
   window.addEventListener("keydown", kd); window.addEventListener("keyup", ku); window.addEventListener("blur", bl);
   return { down, press, order, stop() { window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("blur", bl); } };
 }
@@ -119,7 +133,7 @@ export function touchPad(el, groups) {
   const mk = (id, label, cls) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "tbtn " + (cls || ""); b.textContent = label;
-    const on = (e) => { e.preventDefault(); if (!down.has(id)) { down.add(id); press.push(id); order.push(id); } b.classList.add("on"); };
+    const on = (e) => { e.preventDefault(); if (!down.has(id)) { down.add(id); if (!frozen) press.push(id); order.push(id); } b.classList.add("on"); };
     const off = (e) => { e.preventDefault(); down.delete(id); const i = order.indexOf(id); if (i >= 0) order.splice(i, 1); b.classList.remove("on"); };
     b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off);
     b.addEventListener("pointercancel", off); b.addEventListener("pointerleave", off);
@@ -138,7 +152,9 @@ export function touchPad(el, groups) {
     }
     el.append(box);
   }
-  return { down, press, order, stop() { el.innerHTML = ""; } };
+  const clear = () => { down.clear(); order.length = 0; press.length = 0; for (const b of el.querySelectorAll(".on")) b.classList.remove("on"); };
+  events.addEventListener("away", clear);
+  return { down, press, order, stop() { events.removeEventListener("away", clear); el.innerHTML = ""; } };
 }
 
 export function rr(ctx, x, y, w, h, r) {

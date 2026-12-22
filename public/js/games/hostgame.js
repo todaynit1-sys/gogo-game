@@ -12,8 +12,8 @@
 //   noPad: 방향 버튼 없이 터치 끌기만 쓰는 게임
 //   hurry(보기) → true 면 시간이 촉박하다고 앱에 알린다(배경음악이 빨라짐)
 
-import { sound, makeLoop, fit, keyboard, touchPad, label, BOT_NAMES, emit } from "./kit.js?v=5";
-import { lookStr } from "../avatar.js?v=5";
+import { sound, makeLoop, fit, keyboard, touchPad, label, BOT_NAMES, emit, events, isFrozen } from "./kit.js?v=8";
+import { lookStr } from "../avatar.js?v=8";
 
 export const L = 1, R = 2, U = 4, D = 8, A = 16, P = 32, B = 64;   // P = 화면을 끌고 있는 중
 const DIRS = L | R | U | D;
@@ -43,7 +43,7 @@ export function startHostGame(G, opts) {
     const lx = (e.clientX - r.left - (r.width - G.W * sc) / 2) / sc, ly = (e.clientY - r.top - (r.height - G.H * sc) / 2) / sc;
     return G.mapPointer ? G.mapPointer(lx, ly) : [lx, ly];      // 3D 화면이면 판 위의 좌표로 바꾼다
   };
-  const pd = (e) => { if (!G.pointer) return; e.preventDefault(); const [x, y] = toLogical(e); drag.on = true; drag.sx = x; drag.sy = y; drag.x = 0; drag.y = 0; try { canvas.setPointerCapture(e.pointerId); } catch {} };
+  const pd = (e) => { if (!G.pointer) return; e.preventDefault(); if (isFrozen()) return; const [x, y] = toLogical(e); drag.on = true; drag.tap = true; drag.sx = x; drag.sy = y; drag.x = 0; drag.y = 0; try { canvas.setPointerCapture(e.pointerId); } catch {} };
   const pm = (e) => { if (!drag.on) return; const [x, y] = toLogical(e); drag.x = Math.round(drag.sx - x); drag.y = Math.round(drag.sy - y); };
   const pu = () => { drag.on = false; };
   canvas.addEventListener("pointerdown", pd); canvas.addEventListener("pointermove", pm);
@@ -60,7 +60,7 @@ export function startHostGame(G, opts) {
     const multi = !!G.multiDir;
     for (const c of kb.order) { const b = map[c]; if (!b) continue; if (b & DIRS) dir = multi ? dir | b : b; else act |= b; }
     if (withTouch) for (const c of pad.order) { const b = TOUCH[c]; if (b & DIRS) dir = multi ? dir | b : b; else act |= b; }
-    if (G.pointer && drag.on) act |= P;
+    if (G.pointer && (drag.on || drag.tap)) act |= P;      // tap: 한 틱 안에 톡 친 것도 놓치지 않게
     return dir | act;
   }
 
@@ -105,6 +105,13 @@ export function startHostGame(G, opts) {
     const slot = mySlot();
     return v.seats.findIndex((x) => x.c === "r" && x.slot === slot);
   };
+  // 창을 벗어나는 순간 조준 중이었으면 취소한다(돌아왔을 때 저절로 발사되지 않게)
+  const onAway = (e) => {
+    if (!e.detail) return;
+    drag.on = drag.tap = false;
+    if (sim && iAmHost() && G.letGo && (kind === "local" || sim.turn == null || meIndex(sim) === sim.turn)) G.letGo(sim);
+  };
+  events.addEventListener("away", onAway);
   const viewNow = () => (iAmHost() ? (sim ? (G.viewOf ? G.viewOf(sim) : sim) : null) : snap);
 
   function tick(dt) {
@@ -122,6 +129,7 @@ export function startHostGame(G, opts) {
       // 끄는 동안의 미세한 변화는 조금 묶어서 보낸다 (눌렀다 뗀 순간은 바로)
       if (key !== lastSent && (m !== lastMask || ++sendWait >= 3)) { lastSent = key; lastMask = m; sendWait = 0; opts.send("i" + key); }
     }
+    drag.tap = false;
     const v = viewNow();
     if (v && G.fx) G.fx(v, fxMem, snd, meIndex(v));
     if (v) {
@@ -173,7 +181,7 @@ export function startHostGame(G, opts) {
       lastSent = ""; lastMask = -1;
     },
     stop() {
-      stopLoop(); kb.stop(); pad.stop();
+      stopLoop(); kb.stop(); pad.stop(); events.removeEventListener("away", onAway);
       if (G.dispose) G.dispose();
       if (hurrySaid) emit("hurry", false);
       canvas.removeEventListener("pointerdown", pd); canvas.removeEventListener("pointermove", pm);

@@ -1,9 +1,9 @@
 // 노을 옥상 라켓 — 해질녘 옥상 코트에서 하는 1대1 라켓 경기 (3D).
 // 규칙·계산은 이 파일, 3D 무대는 rally3d.js 가 맡는다. 방장 브라우저가 계산하고 상대는 결과를 받아 그린다.
 
-import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=6";
-import { drawMochi, parseLook } from "../avatar.js?v=5";
-import { rr, label, jingle } from "./kit.js?v=5";
+import { startHostGame, L, R, U, D, A, B } from "./hostgame.js?v=9";
+import { drawMochi, parseLook } from "../avatar.js?v=8";
+import { rr, label, jingle } from "./kit.js?v=8";
 
 export const CW = 3, CL = 6.6, NET = 0.95;                       // 코트 반폭, 반길이, 네트 높이 (x 가로, y 높이, z 길이)
 const W = 960, H = 540, DT = 1 / 60, GR = 11, BR = 0.13, SPEED = 4.7, REACH = 1.8, REACH_Y = 2.4, START = 70;
@@ -46,6 +46,7 @@ function hit(s, i, q, m, serve) {
   const sc = [0.95, 0.5, 0.18][q] * (serve ? 0.6 : 1) * (1 + Math.max(0, s.rl - 10) * 0.14),      // 랠리가 길어지면 손이 떨려 공이 흩어진다
     ang = Math.random() * 6.283, rad = Math.sqrt(Math.random()) * sc;
   tx += Math.cos(ang) * rad; tz += Math.sin(ang) * rad;
+  tz = -side * Math.max(0.6, -side * tz);      // 노리는 곳은 언제나 네트 너머
   const dist = Math.hypot(tx - b.x, tz - b.z);
   let T = lob ? Math.max(short ? 1.3 : 1.7, dist / 6.5) : dist / ((short ? 7.5 : serve ? 10 : 13) * [0.85, 1, 1.25][q] * (1 + Math.min(0.7, Math.max(0, s.rl - 4) * 0.04)));
   let vx, vy, vz;
@@ -98,7 +99,7 @@ function step(s, masks) {
     if (p.sw && ++p.sw > 20) p.sw = 0;
     if (press && !p.pa && !p.sw && s.ph < 2) { p.sw = 1; p.au = 0; p.sk = m & B && !(m & A) ? 1 : 0; s.wc++; }
     // 버튼을 누르고 있으면 공이 가까이 왔을 때 알아서 휘두른다 (타이밍이 어려운 사람을 위해)
-    else if (press && !p.sw && s.ph === 1 && s.lh !== i && s.b.z * side > -0.25 && s.b.y < REACH_Y && Math.hypot(s.b.x - p.x, s.b.z - p.z) < REACH * 0.62) { p.sw = 1; p.au = 1; p.sk = m & B && !(m & A) ? 1 : 0; s.wc++; }
+    else if (press && !p.sw && s.ph === 1 && s.lh !== i && s.b.z * side > 0.1 && s.b.y < REACH_Y && Math.hypot(s.b.x - p.x, s.b.z - p.z) < REACH * 0.62) { p.sw = 1; p.au = 1; p.sk = m & B && !(m & A) ? 1 : 0; s.wc++; }
     p.pa = press;
   }
   if (s.ph === 2) {
@@ -117,7 +118,7 @@ function step(s, masks) {
   const b = s.b;
   for (let i = 0; i < 2; i++) {
     const p = s.p[i], side = sd(i);
-    if (!(p.sw >= 1 && p.sw <= 14) || s.lh === i || b.z * side < -0.25 || b.y > REACH_Y) continue;
+    if (!(p.sw >= 1 && p.sw <= 14) || s.lh === i || b.z * side < 0.1 || b.y > REACH_Y) continue;
     if (Math.hypot(b.x - p.x, b.z - p.z) > REACH) continue;
     const d = sweet(p, i, b);
     hit(s, i, p.au ? (d < 1.4 ? 1 : 0) : d < 0.8 ? 2 : d < 1.4 ? 1 : 0, masks[i] | 0, false);
@@ -186,7 +187,7 @@ let stage = null, stageOn = false, stageErr = false;
 function loadStage() {
   if (stage || stageOn || stageErr || typeof document === "undefined") return;
   stageOn = true;
-  import("./rally3d.js?v=6").then((m) => { stage = m; }).catch(() => { stageErr = true; });
+  import("./rally3d.js?v=9").then((m) => { stage = m; }).catch(() => { stageErr = true; });
 }
 const mix = (a, b, t) => a + (b - a) * t;
 function landing(v) {      // 공이 떨어질 자리 (네트에 걸릴 공이면 없음)

@@ -2,9 +2,9 @@
 // 차례제라서 온라인에서도 끊김 없이 할 수 있다.
 
 import { lazy3d } from "./lazy3d.js?v=1";
-import { startHostGame, L, R, U, D, A, P, B } from "./hostgame.js?v=6";
-import { drawMochi, parseLook } from "../avatar.js?v=5";
-import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=5";
+import { startHostGame, L, R, U, D, A, P, B } from "./hostgame.js?v=9";
+import { drawMochi, parseLook } from "../avatar.js?v=8";
+import { rr, label, jingle, SEAT_TINT, SEAT_DARK } from "./kit.js?v=8";
 
 const W = 960, H = 540, BX = 250, BY = 40, BS = 460, SR = 17, FR = 0.972, MAXP = 120, VK = 11.5 / MAXP, START = 90, TURN = 20 * 60;
 const BOARDS = [
@@ -144,7 +144,7 @@ function bot(s, o, mem, level) {
 }
 
 // ── 그리기 ──
-const stage = lazy3d("./table3d.js?v=5");
+const stage = lazy3d("./table3d.js?v=8");
 function draw(ctx, v, env) {
   const th = BOARDS[v.th | 0] || BOARDS[0];
   const scr = ctx, m3 = stage.get();
@@ -224,6 +224,7 @@ function title(v, me) {
 }
 
 const G = {
+  letGo: (s) => { const p = s.p[s.turn]; if (p) { p.pp = 0; p.pa = 0; } },      // 창을 벗어나면 당기던 것을 없던 일로
   W, H, sendEvery: 2, action: null, overDelay: 220, pointer: true, pointerStart: true, noPad: true,
   bots: { solo: 1, local: 0 },
   fill: (mode, n) => (n < 2 ? 1 : 0),
